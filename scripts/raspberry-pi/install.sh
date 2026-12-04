@@ -14,6 +14,8 @@ to select Docker explicitly. INSTALL_DIR overrides the default location.
 
 Run from a checkout, or pipe this script from GitHub with curl. When piped,
 the installer downloads the Tusj source archive before installing.
+Compose pulls the stable latest images by default. Set TUSJ_IMAGE_TAG in
+the environment or in INSTALL_DIR/.env to opt into edge or pin a release.
 EOF
 }
 
@@ -296,6 +298,7 @@ if [[ -f "$usb_override" ]]; then
     printf 'Using the existing %s. Run with --usb to refresh the printer list.\n' "$usb_override"
   fi
 fi
+# Let Compose resolve the tag so existing .env settings and environment overrides apply.
 "${compose[@]}" "${compose_files[@]}" pull
 if [[ "$usb" == true ]]; then
   # Recreate the containers so the new device mapping takes effect.

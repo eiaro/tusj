@@ -23,7 +23,7 @@ Have an idea or need something here sooner? Open an issue.
 | **Easy install** | One `curl` command installs to `/srv/tusj` from multi-architecture images (amd64/arm64) published by GitHub Actions. |
 | **Raspberry Pi and USB** | Runs on a Pi (ARM64) with a QL-700 over USB, tested on real hardware. `install.sh --usb` finds connected QL printers and maps only those into the container. See [docs/usb-printers.md](docs/usb-printers.md). |
 | **Label editor** | Design labels in the browser: text, QR codes, icons and boxes placed in mm, with a preview drawn by the backend exactly as it prints. Die-cut labels, landscape, text that shrinks to fit, and data from plugins (InvenTree parts, locations, stock items) dragged onto the label. Published designs appear on the start page and can be printed through the API. |
-| **Releases** | Version number in the API and the app, release notes in [CHANGELOG.md](CHANGELOG.md), tags from `v0.1.0-alpha` to `v0.3.0`. |
+| **Releases** | Version number in the API and the app, release notes in [CHANGELOG.md](CHANGELOG.md), and versioned images. Compose and the installer default to stable `latest` images for amd64 and arm64. Set `TUSJ_IMAGE_TAG` to pin a version or opt into `edge`. |
 
 ---
 
@@ -63,7 +63,6 @@ The label editor has die-cut labels, landscape and shrink to fit; Python plugins
 
 - [x] CI on every push: backend tests and the frontend build (GitHub Actions, before images are published).
 - [ ] Frontend tests.
-- [ ] Publish a `latest` image tag for stable releases. Today `compose.yaml` defaults to `edge` (built from `main`). Releases from `v0.3.0` publish `latest` too; once that image is out, make `latest` the default in `compose.yaml` and the installer.
 
 ---
 

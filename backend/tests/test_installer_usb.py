@@ -145,6 +145,33 @@ def test_no_printers(env):
     assert "podman compose -f compose.yaml up -d" in env.calls()
 
 
+@pytest.mark.parametrize("tag", [None, "edge", "v0.3.0"])
+def test_installer_updates_image_default_and_preserves_explicit_tags(env, tag):
+    import yaml
+
+    env.install_dir.mkdir()
+    compose_file = env.install_dir / "compose.yaml"
+    dotenv = env.install_dir / ".env"
+    if tag is not None:
+        compose_file.write_text((REPO / "compose.yaml").read_text().replace(":-latest}", ":-edge}"))
+        dotenv.write_text(f"TUSJ_IMAGE_TAG={tag}\n")
+
+    result = env.run("--docker")
+
+    assert result.returncode == 0, result.stderr
+    assert "docker compose pull" in env.calls()
+    services = yaml.safe_load(compose_file.read_text())["services"]
+    for service in ("backend", "frontend"):
+        assert services[service]["image"] == (
+            "${TUSJ_REGISTRY:-ghcr.io/eiaro}/tusj-" + service + ":${TUSJ_IMAGE_TAG:-latest}"
+        )
+        assert services[service]["build"] == f"./{service}"
+    if tag is None:
+        assert not dotenv.exists()
+    else:
+        assert dotenv.read_text() == f"TUSJ_IMAGE_TAG={tag}\n"
+
+
 def test_one_printer_rootless_podman(env):
     env.device(1, 5)
     r = env.run("--podman", "--usb")

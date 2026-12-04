@@ -4,6 +4,10 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Changed
+
+- Compose and the Raspberry Pi installer now default to the stable `latest` backend and frontend images on amd64 and arm64. Installer updates preserve `TUSJ_IMAGE_TAG` settings in `.env`. Set `TUSJ_IMAGE_TAG=edge` to follow `main` or use a version tag to pin a release. Source builds remain available with `--build`.
+
 ## [0.3.0] — 2026-11-21
 
 Design your own labels in the browser, with data from InvenTree; USB printers in the installer.
