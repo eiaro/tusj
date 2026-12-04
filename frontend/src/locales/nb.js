@@ -105,7 +105,7 @@ export default {
 
   jobs: {
     title: 'Siste utskrifter',
-    empty: 'Ingenting er skrevet ut siden serveren startet.',
+    empty: 'Ingen utskriftsjobber ennå.',
     again: 'Skriv ut igjen',
     showAll: 'Vis alle {n}',
     hint: 'Tusj beholder de siste 50 jobbene ved omstart.',

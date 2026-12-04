@@ -105,7 +105,7 @@ export default {
 
   jobs: {
     title: 'Recent prints',
-    empty: 'Nothing printed since the server started.',
+    empty: 'No print jobs yet.',
     again: 'Print again',
     showAll: 'Show all {n}',
     hint: 'Tusj keeps the last 50 jobs across restarts.',
