@@ -1,0 +1,20 @@
+{
+  "name": {"en": "InvenTree stock item", "nb": "InvenTree-lagervare"},
+  "icon": "📦",
+  "media": "62",
+  "length_mm": 29,
+  "orientation": "portrait",
+  "source": "inventree.stockitem",
+  "fields": [],
+  "elements": [
+    {"id": "qr", "type": "qr", "x": 1.5, "y": 1.5, "w": 23, "h": 23, "data": "{stockitem.barcode}"},
+    {"id": "name", "type": "text", "x": 26, "y": 1.5, "w": 31, "h": 10, "text": "{stockitem.part}", "size": 16,
+     "bold": true, "align": "left", "valign": "top", "fit": "shrink"},
+    {"id": "ipn", "type": "text", "x": 26, "y": 11.5, "w": 31, "h": 4, "text": "IPN {stockitem.ipn}", "size": 10,
+     "align": "left", "valign": "top", "fit": "shrink"},
+    {"id": "stock-id", "type": "text", "x": 26, "y": 15.5, "w": 31, "h": 4.5, "size": 11, "bold": true,
+     "text": {"en": "Stock #{stockitem.pk}", "nb": "Lagervare #{stockitem.pk}"}, "align": "left", "valign": "top", "fit": "shrink"},
+    {"id": "quantity", "type": "text", "x": 26, "y": 20, "w": 31, "h": 4.5, "size": 10,
+     "text": {"en": "Qty: {stockitem.quantity}", "nb": "Antall: {stockitem.quantity}"}, "align": "left", "valign": "top", "fit": "shrink"}
+  ]
+}

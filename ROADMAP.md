@@ -15,7 +15,7 @@ Have an idea or need something here sooner? Open an issue.
 | **Phone-first app** | Template-driven forms, live preview at real size, English and Norwegian, dark mode. |
 | **Any tape width** | Labels are drawn for the loaded tape, 12–102 mm endless; sizes scale from a 62 mm design with a readable minimum font. |
 | **Plugins** | Python plugins add label types without changing the app: fields (incl. search-as-you-type), settings with secrets, own translations. Broken plugins are isolated. See [docs/plugins.md](docs/plugins.md). |
-| **InvenTree** | Part and stock location labels; the QR code uses the instance's own barcode format (`/api/barcode/generate/`, JSON fallback on older versions). Tested against a real InvenTree. |
+| **InvenTree** | Part, stock location and stock item labels. The bundled stock item design is editable and shows the part name, IPN, stock item ID and quantity. QR codes use the instance's own barcode format (`/api/barcode/generate/`, JSON fallback on older versions). |
 | **Quick label** | Free text with an optional QR code, emoji or Material Design icon; also the example plugin. |
 | **Several printers** | Brother QL over the network, a "save as image" printer, label size per printer, default printer per plugin, printer choice when printing, a queue per printer. |
 | **Everyday use** | Copies (one job, cut between), "recent prints" with *print again*, printer status in Settings, network search for printers. |
@@ -54,10 +54,6 @@ The label editor has die-cut labels, landscape and shrink to fit; Python plugins
 - [ ] Die-cut and landscape labels for plugins.
 - [ ] Rotated layout for narrow endless tape (12–18 mm): text along the tape instead of words broken over many lines.
 - [ ] Barcodes and images in `layout`, shared with the editor.
-
-### InvenTree
-
-- [ ] Stock item labels.
 
 ### Project
 

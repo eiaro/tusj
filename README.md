@@ -83,6 +83,7 @@ events_logger = "file"
 | <img src="docs/images/label-premade.png" alt="Premade food label" width="320"> | **Premade food** — title, made date, expiry from presets (+3 days … +1 month) or a custom date, and allergens. |
 | <img src="docs/images/label-spice.png" alt="Spice jar label with an ornate frame" width="320"> | **Spice jar** — big centred name in a decorative frame, optional expiry. Frames: `simple`, `double`, `ornate`. |
 | <img src="docs/images/label-part.png" alt="InvenTree part label with QR code" width="320"> | **InvenTree part / location** — search as you type; the QR code uses your InvenTree's own barcode format, so scanning it in the InvenTree app opens the part. |
+| | **InvenTree stock item** — once the InvenTree plugin is configured, open the stock item tile and search by part, serial number or batch. Select a result to preview or print its part name, IPN, stock item ID, quantity and a QR code for that stock item. |
 | <img src="docs/images/label-quick.png" alt="Quick label with QR code" width="320"> | **Quick label** — free text, small text and an optional symbol: a QR code (`QR https://…`, a link, a Wi-Fi password, anything), an emoji (`🔥`, `:tada:`, `:)`) or a [Material Design Icon](https://pictogrammers.com/library/mdi/) (`mdi:home`). |
 
 Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here the same part on 29 mm tape:
@@ -102,6 +103,8 @@ Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here t
 - **Data:** add fields that are filled in when printing (text, dates with presets, choices, allergens), and pick a data source such as an InvenTree part. Drag a field or a variable onto the label from the **Data** panel; search for a real part to see the label with real data.
 - **Endless or die-cut labels**, across or along the tape, text per language.
 - **Publish**, and the label appears on the start page. Designs are saved as JSON in `designs/`.
+
+The bundled **InvenTree stock item** design is published automatically on fresh installations and upgrades. It uses 62 mm endless tape. Open it in the editor to adjust the layout for other media and publish your changes. Updates keep your edits and leave deleted designs absent.
 
 A published design is also a label type in the API, so other systems can print it and Tusj looks up the data: `POST http://<host>:8000/print/designs.<design>` with `{"part": 12}` prints part 12 from InvenTree on your design.
 
