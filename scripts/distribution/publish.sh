@@ -21,6 +21,7 @@ if skopeo inspect --no-creds "docker://$source_ref" >/dev/null 2>&1; then
 fi
 printf 'FROM scratch\nCOPY . /source/\n' | docker build -f - \
     --label "org.opencontainers.image.revision=$(cat "$source_dir/REVISION")" \
+    --label "org.opencontainers.image.source=https://github.com/eiaro/tusj" \
     -t "$source_ref" "$source_dir"
 docker push "$source_ref"
 

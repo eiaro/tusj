@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import time
 import tomllib
 from urllib.error import HTTPError, URLError
@@ -259,25 +260,31 @@ def alpine_sources(databases, output):
     write_json(output / "alpine-packages.json", list(packages.values()))
     recipes = {(pkg["o"], pkg["c"], pkg["V"]) for pkg in packages.values() if pkg["o"] != "nginx"}
 
-    def collect(item):
-        name, revision, version = item
-        filename = safe_name(f"{name}-{revision}-{version}")
-        target = output / "alpine" / filename
-        archive = output / "alpine" / f"{filename}.tar.gz"
-        for section in ("main", "community"):
-            try:
-                request(f"https://gitlab.alpinelinux.org/alpine/aports/-/archive/{revision}/aports.tar.gz"
-                        f"?path={section}/{quote(name)}", archive)
-                with tarfile.open(archive) as source:
-                    if any(member.name.endswith(f"/{name}/APKBUILD") for member in source):
-                        source.extractall(target, filter="data")
-                        return
-            except HTTPError as error:
-                if error.code != 404:
-                    raise
-        raise ValueError(f"No exact Alpine build recipe for {name} {revision}")
+    # The Alpine Linux GitHub mirror carries the same Git objects as GitLab.
+    # Fetch the installed commits, not the moving stable branch or the current recipes.
+    with tempfile.TemporaryDirectory(prefix="tusj-aports-") as repository:
+        def git(*args, **kwargs):
+            return subprocess.run(["git", "-C", repository, *args], check=True, **kwargs)
 
-    parallel(collect, recipes)
+        git("init", "--quiet", "--bare")
+        git("remote", "add", "origin", "https://github.com/alpinelinux/aports.git")
+        git("fetch", "--quiet", "--filter=blob:none", "--depth=1", "origin",
+            *sorted({revision for _, revision, _ in recipes}))
+        (output / "alpine").mkdir(exist_ok=True)
+        for name, revision, version in sorted(recipes):
+            filename = safe_name(f"{name}-{revision}-{version}")
+            target = output / "alpine" / filename
+            archive = output / "alpine" / f"{filename}.tar.gz"
+            directories = git("ls-tree", "--name-only", revision, "--", f"main/{name}", f"community/{name}",
+                              capture_output=True, text=True).stdout.splitlines()
+            if len(directories) != 1:
+                raise ValueError(f"No unique Alpine build recipe for {name} {revision}: {directories}")
+            git("archive", "--format=tar.gz", f"--prefix=aports-{revision}/", f"--output={archive}",
+                revision, directories[0])
+            with tarfile.open(archive) as source:
+                if not any(member.name.endswith(f"/{name}/APKBUILD") for member in source):
+                    raise ValueError(f"Missing APKBUILD for {name} {revision}")
+                source.extractall(target, filter="data")
     for arch in sorted(architectures):
         if arch not in ("amd64", "arm64"):
             raise ValueError(f"Unexpected Alpine inventory platform: {arch}")

@@ -9,19 +9,21 @@ import tarfile
 
 def verify(archive, inventory, revision, source_ref):
     with tarfile.open(archive) as image:
-        def read(name):
-            return json.load(image.extractfile(name))
-
-        def blob(digest):
+        def read_blob(digest):
             algorithm, checksum = digest.split(":", 1)
             raw = image.extractfile(f"blobs/{algorithm}/{checksum}").read()
             if hashlib.new(algorithm, raw).hexdigest() != checksum:
                 raise ValueError(f"Corrupt OCI blob: {digest}")
-            return json.loads(raw)
+            return raw
 
-        index = read("index.json")
+        def blob(digest):
+            return json.loads(read_blob(digest))
+
+        index_bytes = image.extractfile("index.json").read()
+        index = json.loads(index_bytes)
         if len(index["manifests"]) == 1 and "index" in index["manifests"][0]["mediaType"]:
-            index = blob(index["manifests"][0]["digest"])
+            index_bytes = read_blob(index["manifests"][0]["digest"])
+            index = json.loads(index_bytes)
         descriptors = index["manifests"]
         platforms = [(item["platform"]["os"], item["platform"]["architecture"]) for item in descriptors]
         if sorted(platforms) != [("linux", "amd64"), ("linux", "arm64")]:
@@ -49,6 +51,7 @@ def verify(archive, inventory, revision, source_ref):
                 raise ValueError(f"Inventoried {arch} filesystem or metadata differs from the candidate")
             (directory / "manifest.json").write_text(json.dumps(descriptor, indent=2) + "\n")
             (directory / "config.json").write_text(json.dumps(config, indent=2) + "\n")
+        (inventory / "oci-index.json").write_bytes(index_bytes)
 
 
 if __name__ == "__main__":
