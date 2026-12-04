@@ -150,7 +150,7 @@ def pypi_sources(metadata_files, output):
         archive = output / "pypi" / safe_name(source["filename"])
         request(source["url"], archive, ("sha256", source["digests"]["sha256"]))
         if name.replace("_", "-").lower() == "pydantic-core":
-            collect_cargo(archive, output / "cargo")
+            collect_cargo(archive, output / "cargo" / safe_name(version))
 
     build_tools = {tuple(line.split("==", 1)) for line in Path("backend/build-requirements.txt").read_text().splitlines()
                    if line and not line.startswith("#")}
@@ -247,7 +247,9 @@ def mdi_sources(output):
 
 def alpine_sources(databases, output):
     packages = {}
+    architectures = set()
     for database in databases:
+        architectures.add(database.parent.name)
         for section in database.read_text(encoding="utf-8").strip().split("\n\n"):
             package = dict(line.split(":", 1) for line in section.splitlines() if ":" in line)
             if package.get("P"):
@@ -276,11 +278,14 @@ def alpine_sources(databases, output):
         raise ValueError(f"No exact Alpine build recipe for {name} {revision}")
 
     parallel(collect, recipes)
-    subprocess.run([
-        "docker", "run", "--rm", "-v", f"{output / 'alpine'}:/work",
-        "-v", f"{Path(__file__).with_name('fetch-aports.sh').resolve()}:/fetch-aports.sh:ro",
-        "docker.io/library/alpine:3.24", "sh", "/fetch-aports.sh", str(os.getuid()), str(os.getgid()),
-    ], check=True)
+    for arch in sorted(architectures):
+        if arch not in ("amd64", "arm64"):
+            raise ValueError(f"Unexpected Alpine inventory platform: {arch}")
+        subprocess.run([
+            "docker", "run", "--rm", "--platform", f"linux/{arch}", "-v", f"{output / 'alpine'}:/work",
+            "-v", f"{Path(__file__).with_name('fetch-aports.sh').resolve()}:/fetch-aports.sh:ro",
+            "docker.io/library/alpine:3.24", "sh", "/fetch-aports.sh", str(os.getuid()), str(os.getgid()),
+        ], check=True)
     for name, version, _ in packages:
         if name == "nginx":
             upstream, revision = version.split("-r")

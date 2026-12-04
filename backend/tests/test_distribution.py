@@ -34,13 +34,19 @@ def test_oci_source_metadata_matches_inventoried_images(tmp_path):
         for arch in ("amd64", "arm64"):
             base = inventory / arch
             base.mkdir(parents=True)
+            labels = {
+                "org.opencontainers.image.revision": revision,
+                "io.github.eiaro.tusj.corresponding-source": source,
+            }
+            layer = f"sha256:{arch}"
             config = add_json({
-                "architecture": arch, "os": "linux", "config": {"Labels": {
-                    "org.opencontainers.image.revision": revision,
-                    "io.github.eiaro.tusj.corresponding-source": source,
-                }},
+                "architecture": arch, "os": "linux", "config": {"Labels": labels},
+                "rootfs": {"diff_ids": [layer]},
             })
-            (base / "image.json").write_text(json.dumps([{"Id": config}]))
+            (base / "image.json").write_text(json.dumps([{
+                "Id": "sha256:reserialized-config", "Architecture": arch, "Os": "linux",
+                "RootFS": {"Layers": [layer]}, "Config": {"Labels": labels},
+            }]))
             manifests.append({
                 "mediaType": "application/vnd.oci.image.manifest.v1+json",
                 "platform": {"architecture": arch, "os": "linux"},
@@ -52,8 +58,11 @@ def test_oci_source_metadata_matches_inventoried_images(tmp_path):
     assert all((inventory / arch / "manifest.json").exists() for arch in ("amd64", "arm64"))
     with pytest.raises(ValueError, match="does not point to source"):
         verify.verify(archive, inventory, revision, f"{source}-different")
-    (inventory / "arm64" / "image.json").write_text(json.dumps([{"Id": "sha256:other"}]))
-    with pytest.raises(ValueError, match="not the verified candidate"):
+    arm_image = inventory / "arm64" / "image.json"
+    imported = json.loads(arm_image.read_text())
+    imported[0]["RootFS"]["Layers"] = ["sha256:other"]
+    arm_image.write_text(json.dumps(imported))
+    with pytest.raises(ValueError, match="filesystem or metadata differs"):
         verify.verify(archive, inventory, revision, source)
 
 

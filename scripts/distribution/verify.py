@@ -38,10 +38,17 @@ def verify(archive, inventory, revision, source_ref):
             arch = config["architecture"]
             if descriptor["platform"]["architecture"] != arch or config["os"] != "linux":
                 raise ValueError("OCI descriptor does not match the image config platform")
-            inspected = json.loads((inventory / arch / "image.json").read_text())[0]
-            if inspected["Id"] != config_digest:
-                raise ValueError(f"Inventoried {arch} image is not the verified candidate")
-            (inventory / arch / "manifest.json").write_text(json.dumps(descriptor, indent=2) + "\n")
+            directory = inventory / arch
+            inspected = json.loads((directory / "image.json").read_text())[0]
+            # Skopeo's docker-daemon transport may reserialize the OCI config.
+            # Docker verifies the uncompressed layer digests on import, so match
+            # those plus the platform and labels before accepting the inventory.
+            if (inspected["RootFS"]["Layers"] != config["rootfs"]["diff_ids"]
+                    or inspected["Architecture"] != arch or inspected["Os"] != "linux"
+                    or inspected["Config"]["Labels"] != labels):
+                raise ValueError(f"Inventoried {arch} filesystem or metadata differs from the candidate")
+            (directory / "manifest.json").write_text(json.dumps(descriptor, indent=2) + "\n")
+            (directory / "config.json").write_text(json.dumps(config, indent=2) + "\n")
 
 
 if __name__ == "__main__":
