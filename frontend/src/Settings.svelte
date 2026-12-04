@@ -1,13 +1,17 @@
 <script>
-  import { getHealth, getPlugins, getPrinterOptions, getPrinters, getPrinterStatus } from './api.js'
+  import { getHealth, getLabelTypes, getPlugins, getPrinterOptions, getPrinters, getPrinterStatus, setLabelPrinter } from './api.js'
   import JobLog from './JobLog.svelte'
-  import { LOCALES, errorText, i18n, setLocale, t } from './i18n.svelte.js'
+  import { LOCALES, errorText, i18n, pick, setLocale, t } from './i18n.svelte.js'
   import PluginSettings from './PluginSettings.svelte'
   import PrinterEditor from './PrinterEditor.svelte'
 
   let printers = $state(null)
   let options = $state(null)
   let printersError = $state(null)
+  let labelTypes = $state(null)
+  let labelTypesError = $state(null)
+  let savingLabelPrinter = $state(false)
+  let labelPrinterStatus = $state(null)
   // id of the printer being edited, "new" while adding one, or null
   let editing = $state(null)
 
@@ -48,6 +52,32 @@
     .then((p) => (plugins = p))
     .catch((e) => (pluginsError = e))
 
+  async function loadLabelTypes() {
+    try {
+      labelTypes = await getLabelTypes()
+      labelTypesError = null
+    } catch (e) {
+      labelTypesError = e
+    }
+  }
+  loadLabelTypes()
+
+  async function changeLabelPrinter(event, label) {
+    const select = event.currentTarget
+    savingLabelPrinter = true
+    labelPrinterStatus = null
+    try {
+      const result = await setLabelPrinter(label.id, select.value || null)
+      label.preferred_printer = result.printer
+      labelPrinterStatus = { ok: true }
+    } catch (error) {
+      select.value = label.preferred_printer ?? ''
+      labelPrinterStatus = { ok: false, error }
+    } finally {
+      savingLabelPrinter = false
+    }
+  }
+
   function summary(p) {
     const where = p.driver === 'file' ? t('printers.drivers.file') : `${p.model} · ${p.connection.replace(/^tcp:\/\//, '')}`
     return `${where} · ${p.media_info.tape_mm} mm`
@@ -64,8 +94,9 @@
   function deleted(id) {
     printers = printers.filter((p) => p.id !== id)
     editing = null
-    // Plugins that used it now default to the first printer.
+    // Refresh preferences cleared by deleting the printer.
     getPlugins().then((p) => (plugins = p)).catch(() => {})
+    loadLabelTypes()
   }
 </script>
 
@@ -130,6 +161,40 @@
     <button type="button" class="recheck" disabled={checking} onclick={checkPrinters}>
       {checking ? t('printers.checking') : t('printers.recheck')}
     </button>
+    <div class="label-printers">
+      <h3>{t('printers.labelDefaults')}</h3>
+      {#if labelTypesError}
+        <p class="status error">{errorText(labelTypesError)}</p>
+      {:else if !labelTypes}
+        <p class="muted">{t('common.loading')}</p>
+      {:else if printers.length && labelTypes.length}
+        {#each labelTypes as label (label.id)}
+          <div class="field">
+            <label for={`label-printer-${label.id}`}>{pick(label.name)}</label>
+            <select id={`label-printer-${label.id}`} value={label.preferred_printer ?? ''}
+                    disabled={savingLabelPrinter || editing !== null}
+                    onchange={(event) => changeLabelPrinter(event, label)}>
+              <option value="">{t('printers.inheritDefault')}</option>
+              {#if label.preferred_printer && !printers.some((p) => p.id === label.preferred_printer)}
+                <option value={label.preferred_printer} disabled>
+                  {t('printers.unavailableDefault', { id: label.preferred_printer })}
+                </option>
+              {/if}
+              {#each printers as p (p.id)}
+                <option value={p.id}>{p.name} · {p.media_info.id} mm</option>
+              {/each}
+            </select>
+          </div>
+        {/each}
+        {#if labelPrinterStatus}
+          <p class="status" class:error={!labelPrinterStatus.ok} role="status">
+            {labelPrinterStatus.ok ? t('settings.saved') : errorText(labelPrinterStatus.error)}
+          </p>
+        {/if}
+      {:else}
+        <p class="hint">{t('printers.noLabelDefaults')}</p>
+      {/if}
+    </div>
   {/if}
 </section>
 
@@ -147,7 +212,7 @@
   {:else}
     <!-- keyed on the printer too: deleting a printer resets plugins that used it -->
     {#each plugins as p (`${p.id}:${p.printer ?? ''}`)}
-      <PluginSettings plugin={p} {printers} />
+      <PluginSettings plugin={p} {printers} onlabelschange={loadLabelTypes} />
     {/each}
   {/if}
 </section>
@@ -190,6 +255,8 @@
   .printers, .plugins, .jobs { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 
   .printer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .label-printers { margin-top: 20px; }
+  .label-printers h3 { margin: 0 0 10px; font-size: 16px; }
 
   .printer {
     display: flex;

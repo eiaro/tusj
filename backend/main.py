@@ -1,9 +1,10 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pathlib import Path
 from pydantic import BaseModel
+from threading import RLock
 import io
 import os
 import yaml
@@ -20,6 +21,7 @@ from version import __version__
 
 # TUSJ_CONFIG points to another config file, e.g. to try things without touching the real one.
 CONFIG_FILE = Path(os.environ.get("TUSJ_CONFIG") or Path(__file__).parent.parent / "config.yaml")
+CONFIG_LOCK = RLock()
 
 registry = Registry()
 jobs = JobLog()
@@ -50,16 +52,17 @@ def app_error_handler(request: Request, exc: AppError):
 
 
 def load_config() -> dict:
-    if CONFIG_FILE.is_dir():
-        # What a container runtime leaves behind when config.yaml didn't exist at the first start.
-        raise AppError(500, "config_is_directory",
-                       f"{CONFIG_FILE} is a directory. Remove it and copy config.example.yaml to config.yaml.",
-                       path=str(CONFIG_FILE))
-    if not CONFIG_FILE.exists():
-        # Start empty; printers can be added from the app, which then creates the file.
-        return printers.migrate({})
-    with open(CONFIG_FILE, encoding="utf-8") as f:
-        config = yaml.safe_load(f) or {}
+    with CONFIG_LOCK:
+        if CONFIG_FILE.is_dir():
+            # What a container runtime leaves behind when config.yaml didn't exist at the first start.
+            raise AppError(500, "config_is_directory",
+                           f"{CONFIG_FILE} is a directory. Remove it and copy config.example.yaml to config.yaml.",
+                           path=str(CONFIG_FILE))
+        if not CONFIG_FILE.exists():
+            # Start empty; printers can be added from the app, which then creates the file.
+            return printers.migrate({})
+        with open(CONFIG_FILE, encoding="utf-8") as f:
+            config = yaml.safe_load(f) or {}
     # Older configs have a single `printer:`; it is rewritten as `printers:` on the next save.
     return printers.migrate(config)
 
@@ -71,6 +74,15 @@ def save_config(config: dict):
             yaml.safe_dump(config, f, sort_keys=False, allow_unicode=True)
     except OSError as e:
         raise AppError(500, "config_save_failed", f"Could not save config: {e}", reason=str(e))
+
+
+@contextmanager
+def edit_config():
+    """Serialize read-modify-write edits to the config within the server process."""
+    with CONFIG_LOCK:
+        config = load_config()
+        yield config
+        save_config(config)
 
 
 @app.get("/languages")
@@ -92,36 +104,36 @@ def get_printer_options():
 
 @app.post("/printers")
 def add_printer(data: dict):
-    config = load_config()
     printer = printers.validate(data)
-    printer = {"id": printers.new_id(config, printer["name"]), **printer}
-    config["printers"].append(printer)
-    save_config(config)
+    with edit_config() as config:
+        printer = {"id": printers.new_id(config, printer["name"]), **printer}
+        config["printers"].append(printer)
     return printers.describe(printer)
 
 
 @app.put("/printers/{printer_id}")
 def update_printer(printer_id: str, data: dict):
-    config = load_config()
-    printer = printers.find(config, printer_id)
-    updated = {"id": printer_id, **printers.validate(data)}
-    config["printers"][config["printers"].index(printer)] = updated
-    save_config(config)
+    with edit_config() as config:
+        printer = printers.find(config, printer_id)
+        updated = {"id": printer_id, **printers.validate(data)}
+        config["printers"][config["printers"].index(printer)] = updated
     return printers.describe(updated)
 
 
 @app.delete("/printers/{printer_id}")
 def delete_printer(printer_id: str):
-    config = load_config()
-    printer = printers.find(config, printer_id)
-    if len(config["printers"]) == 1:
-        raise AppError(400, "last_printer", "The last printer can't be removed")
-    config["printers"].remove(printer)
-    # Plugins that defaulted to it fall back to the first printer.
-    for plugin_cfg in (config.get("plugins") or {}).values():
-        if isinstance(plugin_cfg, dict) and plugin_cfg.get("printer") == printer_id:
-            del plugin_cfg["printer"]
-    save_config(config)
+    with edit_config() as config:
+        printer = printers.find(config, printer_id)
+        if len(config["printers"]) == 1:
+            raise AppError(400, "last_printer", "The last printer can't be removed")
+        config["printers"].remove(printer)
+        # Remove preferences for the deleted printer before its ID can be reused.
+        for plugin_cfg in (config.get("plugins") or {}).values():
+            if isinstance(plugin_cfg, dict) and plugin_cfg.get("printer") == printer_id:
+                del plugin_cfg["printer"]
+        defaults = printers.label_defaults(config)
+        for label_type_id in [key for key, value in defaults.items() if value == printer_id]:
+            del defaults[label_type_id]
     return {"ok": True}
 
 
@@ -162,9 +174,12 @@ def scan_printers(req: ScanRequest):
 @app.get("/label-types")
 def get_label_types():
     config = load_config()
+    preferences = printers.label_defaults(config)
     out = []
     for lt_id, entry, lt in registry.label_types():
-        default = printers.default_for(config, entry.id) if config["printers"] else None
+        default = (printers.resolve(config, plugin_id=entry.id, label_type_id=lt_id)
+                   if config["printers"] else None)
+        preference = preferences.get(lt_id)
         out.append({
             "id": lt_id,
             "plugin": entry.id,
@@ -174,9 +189,31 @@ def get_label_types():
             "media": {"min_width_mm": lt.media.min_width_mm, "endless": lt.media.endless,
                       "die_cut": lt.media.die_cut, "id": getattr(lt.media, "media_id", None)},
             "printer": default["id"] if default else None,
+            "preferred_printer": preference if isinstance(preference, str) else None,
             "media_ok": bool(default) and lt.media.accepts(Media.from_label(default["media"])),
         })
     return out
+
+
+class LabelPrinterUpdate(BaseModel):
+    printer: str | None
+
+
+@app.put("/label-types/{label_type_id}/printer")
+def set_label_printer(label_type_id: str, update: LabelPrinterUpdate):
+    registry.label_type(label_type_id)
+    with edit_config() as config:
+        defaults = printers.label_defaults(config)
+        if update.printer is None:
+            defaults.pop(label_type_id, None)
+        else:
+            printers.find(config, update.printer)
+            defaults[label_type_id] = update.printer
+        if defaults:
+            config["label_printers"] = defaults
+        else:
+            config.pop("label_printers", None)
+    return {"printer": update.printer}
 
 
 @app.get("/label-types/{label_type_id}/search/{field_id}")
@@ -187,7 +224,7 @@ def search_label_type(label_type_id: str, field_id: str, q: str = "", lang: str 
 
 def render_label(label_type_id: str, values: dict, lang: str, printer_id: str | None):
     entry, lt = registry.label_type(label_type_id)
-    printer = printers.resolve(load_config(), printer_id, entry.id)
+    printer = printers.resolve(load_config(), printer_id, entry.id, label_type_id=label_type_id)
     media = Media.from_label(printer["media"])
     if not lt.media.accepts(media):
         raise AppError(400, "media_not_supported", f"'{label_type_id}' can't be printed on {media.id} mm labels",
@@ -405,33 +442,33 @@ def update_plugin(plugin_id: str, update: PluginUpdate):
     if entry.plugin is None:
         raise AppError(400, "plugin_broken", f"Plugin '{plugin_id}' failed to load", plugin=plugin_id)
 
-    config = load_config()
-    plugins_config = config.setdefault("plugins", {}) or {}
-    config["plugins"] = plugins_config
-    cfg = plugins_config.setdefault(plugin_id, {})
-    if update.enabled is not None:
-        cfg["enabled"] = update.enabled
-    if update.settings is not None:
-        saved = cfg.get("settings") or {}
-        for spec in entry.plugin.settings_schema:
-            sid = spec["id"]
-            if sid not in update.settings:
-                continue
-            value = update.settings[sid]
-            if spec["type"] == "secret" and value in ("", None, True):
-                continue
-            saved[sid] = value
-        cfg["settings"] = saved
-    if "printer" in update.model_fields_set:
-        if update.printer:
-            printers.find(config, update.printer)
-            cfg["printer"] = update.printer
-        else:
-            cfg.pop("printer", None)
-    save_config(config)
+    with CONFIG_LOCK:
+        with edit_config() as config:
+            plugins_config = config.get("plugins") or {}
+            config["plugins"] = plugins_config
+            cfg = plugins_config.setdefault(plugin_id, {})
+            if update.enabled is not None:
+                cfg["enabled"] = update.enabled
+            if update.settings is not None:
+                saved = cfg.get("settings") or {}
+                for spec in entry.plugin.settings_schema:
+                    sid = spec["id"]
+                    if sid not in update.settings:
+                        continue
+                    value = update.settings[sid]
+                    if spec["type"] == "secret" and value in ("", None, True):
+                        continue
+                    saved[sid] = value
+                cfg["settings"] = saved
+            if "printer" in update.model_fields_set:
+                if update.printer:
+                    printers.find(config, update.printer)
+                    cfg["printer"] = update.printer
+                else:
+                    cfg.pop("printer", None)
 
-    registry.configure(config["plugins"])
-    return _plugin_info(registry.get(plugin_id), config)
+        registry.configure(config["plugins"])
+        return _plugin_info(registry.get(plugin_id), config)
 
 
 @app.post("/plugins/{plugin_id}/check")

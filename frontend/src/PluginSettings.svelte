@@ -5,7 +5,7 @@
   import { checkPlugin, updatePlugin } from './api.js'
   import { errorText, pick, t } from './i18n.svelte.js'
 
-  let { plugin: initial, printers = [] } = $props()
+  let { plugin: initial, printers = [], onlabelschange } = $props()
 
   // A local copy: it is replaced by the server's answer after every change.
   let plugin = $state(untrack(() => initial))
@@ -43,12 +43,14 @@
   const toggleEnabled = () =>
     run(async () => {
       plugin = await updatePlugin(plugin.id, { enabled: !plugin.enabled })
+      onlabelschange?.()
     })
 
   const save = () =>
     run(async () => {
       plugin = await updatePlugin(plugin.id, { settings: $state.snapshot(draft) })
       draft = freshDraft(plugin)
+      onlabelschange?.()
     }, 'settings.saved')
 
   const check = () => run(() => checkPlugin(plugin.id), 'plugins.checkOk')

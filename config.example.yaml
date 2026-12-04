@@ -10,6 +10,12 @@ printers:
     model: QL-820NWB
     media: "62"                     # label size loaded in the printer, e.g. 62, 29, 62red
 
+# Optional default printer IDs by full label type ID.
+# label_printers:
+#   inventree.part: workshop-29
+#   inventree.location: kitchen
+#   designs.inventree-stock-item: kitchen
+
 plugins: {}
 #  inventree:
 #    printer: kitchen               # default printer for this plugin (else the first printer)
