@@ -40,7 +40,7 @@ The installer pulls prebuilt images, so nothing is compiled on the machine. Open
 
 Tusj needs a **64-bit OS**: on a Raspberry Pi 3, 4 or 5, install *Raspberry Pi OS Lite (64-bit)* with Raspberry Pi Imager. The installer stops with an explanation on a 32-bit OS.
 
-The command above installs the current `main` build. To pin a release, set `TUSJ_IMAGE_TAG` (e.g. `v0.1.0-alpha`) in `/srv/tusj/.env`.
+The installer and Compose pull the latest stable release for both services by default. To pin a release, set `TUSJ_IMAGE_TAG=v0.3.0` in `/srv/tusj/.env`. To opt into builds from `main`, set `TUSJ_IMAGE_TAG=edge`. You can also pass the variable in the environment of the installer.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eiaro/tusj/main/scripts/raspberry-pi/install.sh | bash
@@ -50,7 +50,7 @@ The installer downloads the source, then puts the application, `compose.yaml` an
 
 **Starting after a reboot.** With rootless Podman, the installer enables lingering for your user and `podman-restart.service`, so Tusj comes back after a reboot or power cut. If it isn't allowed to enable lingering, it prints the one command to run (`sudo loginctl enable-linger <user>`). With Docker, the Docker service must be enabled at boot.
 
-**Updating.** Run the same command again. `config.yaml`, your designs from the label editor and files you added to `templates/` or `plugins/` are kept. If you changed a file that ships with Tusj, it is replaced by the new version and your copy is kept next to it as `<file>.local-<date>` — give your own label types new file names to avoid that.
+**Updating.** Run the same command again. The installer keeps `/srv/tusj/.env`, including any explicit image tag. If you previously used the implicit `edge` default, the next installer run pulls `latest` unless you set `TUSJ_IMAGE_TAG=edge`. `config.yaml`, your designs from the label editor and files you added to `templates/` or `plugins/` are kept. If you changed a file that ships with Tusj, it is replaced by the new version and your copy is kept next to it as `<file>.local-<date>` — give your own label types new file names to avoid that.
 
 To choose Docker explicitly, pass `--docker` to the script:
 
@@ -62,7 +62,7 @@ curl -fsSL https://raw.githubusercontent.com/eiaro/tusj/main/scripts/raspberry-p
 
 **Hardware.** I run Tusj on a Raspberry Pi mounted under a Brother QL-700. The base I designed for that (magnetic mount, cable management) is [for sale on Cults3D](https://cults3d.com/en/3d-model/tool/brother-ql-700-raspberry-pi-base-magnetic-mount-cable-management). It's not needed to use Tusj.
 
-GitHub Actions runs the backend tests and the frontend build first, then builds `linux/amd64` and `linux/arm64` images for pull requests and publishes them to GHCR on pushes to `main` (tagged `edge`) and version tags (`v*`). The first time the packages are published, make `tusj-backend` and `tusj-frontend` public in their GitHub package settings if the Pi should pull images without registry credentials.
+GitHub Actions runs the backend tests and the frontend build first, then builds `linux/amd64` and `linux/arm64` images for pull requests and publishes them to GHCR on pushes to `main` (tagged `edge`) and version tags (`v*`). Stable releases also publish `latest`. The first time the packages are published, make `tusj-backend` and `tusj-frontend` public in their GitHub package settings if the Pi should pull images without registry credentials.
 
 <details>
 <summary>Podman in WSL</summary>
