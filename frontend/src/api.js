@@ -79,6 +79,10 @@ export async function getLabelTypes() {
   return (await request('/label-types')).json()
 }
 
+export async function setLabelPrinter(labelTypeId, printer) {
+  return (await send('PUT', `/label-types/${encodeURIComponent(labelTypeId)}/printer`, { printer })).json()
+}
+
 export async function searchLookup(labelTypeId, fieldId, query, lang) {
   const params = new URLSearchParams({ q: query, lang })
   return (await request(`/label-types/${labelTypeId}/search/${fieldId}?${params}`)).json()

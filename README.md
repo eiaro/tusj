@@ -122,7 +122,11 @@ Set up printers under **Settings → Printers**. Each printer knows which tape i
 - **Brother QL** over the network (`tcp://host`), USB (`usb://0x04f9:0x209d`) or a Linux device (`file:///dev/usb/lp0`).
 - **Save as image** writes each label as a PNG to `prints/<printer id>/` instead of printing — handy for trying out a plugin without using labels.
 
-The first printer is the default; each plugin can have its own default printer, and you can pick another printer and the number of copies when printing. Jobs to the same printer are queued. Settings shows whether each printer answers and lists the last 50 prints with **Print again**.
+Under **Settings → Printers → Default printers by label**, choose a printer for any label type, including published editor designs. For example, set InvenTree parts to a 29 mm printer and stock locations to a 62 mm printer. Choose **Use plugin or system default** to clear a label's preference.
+
+Preview and printing use your explicit selection first, then the label's default, the plugin's default, and finally the first configured printer. Missing saved printers are skipped. An explicit printer that no longer exists returns an error. If the chosen printer has incompatible media, select a compatible printer or change the loaded media.
+
+Preferences are saved in the optional `label_printers` mapping in `config.yaml`, using full label IDs such as `inventree.part` or `designs.inventree-stock-item` as keys and printer IDs as values. Plugin defaults still use `plugins.<plugin>.printer`. Jobs to the same printer are queued. Settings shows whether each printer answers and lists the last 50 prints with **Print again**.
 
 > Over the network a QL printer can't report back, so the status is "sent" — an empty roll or an open cover isn't detected. USB can report back.
 

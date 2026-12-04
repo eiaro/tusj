@@ -5,10 +5,12 @@ import time
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 from PIL import Image
 
 import main
 import printers
+from tests.test_inventree import inventree  # noqa: F401 (fixture)
 
 FILE_PRINTER = {"name": "Arkiv (PNG)", "driver": "file", "media": "29"}
 
@@ -105,10 +107,15 @@ def test_update_printer(client, config_file):
 def test_delete_printer_and_clean_plugin_defaults(client, config_file):
     client.post("/printers", json=FILE_PRINTER)
     client.put("/plugins/quick_label", json={"printer": "arkiv-png"})
+    client.put("/label-types/quick_label.text/printer", json={"printer": "arkiv-png"})
+    client.put("/label-types/templates.spice_jar/printer", json={"printer": "default"})
     assert client.delete("/printers/arkiv-png").json() == {"ok": True}
     config = _config(config_file)
     assert [p["id"] for p in config["printers"]] == ["default"]
     assert "printer" not in config["plugins"]["quick_label"]
+    assert config["label_printers"] == {"templates.spice_jar": "default"}
+    assert client.post("/printers", json=FILE_PRINTER).json()["id"] == "arkiv-png"
+    assert client.post("/preview/quick_label.text", json={"title": "A"}).headers["x-label-tape-mm"] == "62"
 
 
 def test_last_printer_cannot_be_deleted(client):
@@ -177,6 +184,95 @@ def test_default_printer_per_plugin_and_override(client, sent_jobs, prints_dir):
     assert client.put("/plugins/quick_label", json={"printer": None}).json()["printer"] is None
     r = client.put("/plugins/quick_label", json={"printer": "nope"})
     assert r.json()["detail"]["code"] == "printer_not_found"
+
+
+def test_inventree_label_defaults_drive_discovery_preview_and_print(inventree, client, config_file, prints_dir):
+    client.put("/printers/default", json={**FILE_PRINTER, "name": "System", "media": "38"})
+    narrow = client.post("/printers", json=FILE_PRINTER).json()["id"]
+    wide = client.post("/printers", json={**FILE_PRINTER, "name": "Wide", "media": "62"}).json()["id"]
+    config = _config(config_file)
+    config["plugins"] = {"inventree": {"printer": wide}}
+    config_file.write_text(yaml.safe_dump(config))
+
+    part, location = "inventree.part", "inventree.location"
+    for label_id, printer_id in ((part, narrow), (location, wide)):
+        result = client.put(f"/label-types/{label_id}/printer", json={"printer": printer_id})
+        assert result.status_code == 200 and result.json() == {"printer": printer_id}
+
+    def check(label_id, values, expected_printer, tape, explicit=None):
+        if explicit is None:
+            label = next(item for item in client.get("/label-types").json() if item["id"] == label_id)
+            assert label["printer"] == expected_printer and label["media_ok"]
+        params = {"printer": explicit} if explicit is not None else {}
+        preview = client.post(f"/preview/{label_id}", params=params, json=values)
+        assert preview.status_code == 200, preview.text
+        assert float(preview.headers["x-label-tape-mm"]) == tape
+        printed = client.post(f"/print/{label_id}", params=params, json=values)
+        assert printed.status_code == 200, printed.text
+        assert printed.json()["printer"] == expected_printer
+        with Image.open(prints_dir.parent / printed.json()["file"]) as saved:
+            assert saved.tobytes() == Image.open(io.BytesIO(preview.content)).tobytes()
+
+    check(part, {"part": "12"}, narrow, 29)
+    check(location, {"location": "3"}, wide, 62)
+    check(part, {"part": "12"}, "default", 38, explicit="default")
+    assert client.put(f"/label-types/{part}/printer", json={"printer": None}).json() == {"printer": None}
+    check(part, {"part": "12"}, wide, 62)
+    check("quick_label.text", {"title": "Batteries"}, "default", 38)
+
+
+def test_published_design_default_persists_and_clears_across_restarts(config_file):
+    label_id = "designs.small"
+    with TestClient(main.app) as client:
+        client.post("/printers", json=FILE_PRINTER)
+        assert client.put("/designs/small", json={
+            "name": "Small label", "media": "29", "length_mm": 20, "fields": [], "elements": [],
+        }).status_code == 200
+        assert client.put(f"/label-types/{label_id}/printer", json={"printer": "arkiv-png"}).status_code == 200
+    assert _config(config_file)["label_printers"] == {label_id: "arkiv-png"}
+
+    with TestClient(main.app) as client:
+        label = next(item for item in client.get("/label-types").json() if item["id"] == label_id)
+        assert label["printer"] == label["preferred_printer"] == "arkiv-png"
+        assert client.post(f"/print/{label_id}", json={}).json()["printer"] == "arkiv-png"
+        assert client.put(f"/label-types/{label_id}/printer", json={"printer": None}).status_code == 200
+    assert "label_printers" not in _config(config_file)
+
+    with TestClient(main.app) as client:
+        label = next(item for item in client.get("/label-types").json() if item["id"] == label_id)
+        assert label["printer"] == "default" and label["preferred_printer"] is None and not label["media_ok"]
+        for action in ("preview", "print"):
+            result = client.post(f"/{action}/{label_id}", json={})
+            assert (result.status_code, result.json()["detail"]["code"]) == (400, "media_not_supported")
+            assert client.post(f"/{action}/{label_id}?printer=arkiv-png", json={}).status_code == 200
+
+
+def test_invalid_saved_references_fall_back_but_invalid_explicit_choices_fail(client, config_file):
+    label_id = "quick_label.text"
+    client.post("/printers", json=FILE_PRINTER)
+    config = _config(config_file)
+    config["label_printers"] = {label_id: "missing"}
+    config["plugins"] = {"quick_label": {"printer": "arkiv-png"}}
+    config_file.write_text(yaml.safe_dump(config))
+
+    def discovered():
+        return next(item for item in client.get("/label-types").json() if item["id"] == label_id)
+
+    assert discovered()["printer"] == "arkiv-png"
+    assert discovered()["preferred_printer"] == "missing"
+    config["label_printers"][label_id] = ["invalid"]
+    config["plugins"]["quick_label"]["printer"] = "deleted"
+    config_file.write_text(yaml.safe_dump(config))
+    assert discovered()["printer"] == "default"
+    assert discovered()["preferred_printer"] is None
+    before = config_file.read_text()
+    for label, printer in ((label_id, "Arkiv (PNG)"), ("quick_label.unknown", "arkiv-png")):
+        assert client.put(f"/label-types/{label}/printer", json={"printer": printer}).status_code == 404
+    assert config_file.read_text() == before
+    for action in ("preview", "print"):
+        for printer in ("missing", ""):
+            result = client.post(f"/{action}/{label_id}?printer={printer}", json={"title": "A"})
+            assert (result.status_code, result.json()["detail"]["code"]) == (404, "printer_not_found")
 
 
 def test_preview_uses_the_printers_media(client):

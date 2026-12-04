@@ -27,7 +27,8 @@
   const labelType = $derived(selectedId ? labelTypes?.find((lt) => lt.id === selectedId) : null)
   // Printers whose loaded labels suit the label type.
   const compatible = $derived(labelType ? printers.filter((p) => fits(labelType.media, p.media_info)) : [])
-  const printer = $derived(printers.find((p) => p.id === printerId))
+  const printer = $derived(printers.find((p) => p.id === (printerId ?? labelType?.printer)))
+  const canPrint = $derived(compatible.some((p) => p.id === printer?.id))
 
   function fits(req, media) {
     // Designs from the label editor are made for one exact label size.
@@ -65,7 +66,7 @@
   function select(id) {
     selectedId = id
     values = Object.fromEntries(labelType.fields.map((f) => [f.id, initialValue(f)]))
-    printerId = labelType.printer
+    printerId = null
     copies = 1
     choosingPrinter = false
     toast = null
@@ -111,6 +112,7 @@
   })
 
   async function print() {
+    if (printing || missing.length || !canPrint) return
     printing = true
     toast = null
     try {
@@ -150,7 +152,8 @@
     <p class="muted">{t('home.prompt')}</p>
     <div class="templates">
       {#each labelTypes as lt (lt.id)}
-        <button class="template" disabled={!lt.media_ok} onclick={() => select(lt.id)}>
+        <button class="template" disabled={!lt.media_ok && !printers.some((p) => fits(lt.media, p.media_info))}
+                onclick={() => select(lt.id)}>
           <span class="icon" aria-hidden="true">{lt.icon}</span>
           <span>{pick(lt.name)}</span>
           {#if !lt.media_ok}<span class="hint">{t('home.wrongMedia')}</span>{/if}
@@ -181,7 +184,7 @@
           <ul class="printer-choice" aria-label={t('form.choosePrinter')}>
             {#each compatible as p (p.id)}
               <li>
-                <button type="button" class:on={p.id === printerId}
+                <button type="button" class:on={p.id === printer?.id}
                         onclick={() => { printerId = p.id; choosingPrinter = false; toast = null }}>
                   <span>{p.driver === 'file' ? '🗂️' : '🖨️'} {p.name}</span>
                   <span class="muted">{p.media_info.tape_mm} mm</span>
@@ -196,10 +199,10 @@
             <output aria-live="polite" aria-label={t('form.copiesDone', { n: copies })}>{copies}</output>
             <button type="button" aria-label={t('form.more')} disabled={copies >= MAX_COPIES} onclick={() => copies++}>+</button>
           </div>
-          <button type="submit" class="print" disabled={printing || missing.length > 0 || !printer}>
+          <button type="submit" class="print" disabled={printing || missing.length > 0 || !canPrint}>
             {printing ? t('form.printing') : printer ? t('form.printTo', { printer: printer.name }) : t('form.print')}
           </button>
-          {#if compatible.length > 1}
+          {#if compatible.length > 1 || (!canPrint && compatible.length > 0)}
             <button type="button" class="change" aria-expanded={choosingPrinter} onclick={() => (choosingPrinter = !choosingPrinter)}>
               {t('form.change')}
             </button>

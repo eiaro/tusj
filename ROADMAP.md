@@ -17,7 +17,7 @@ Have an idea or need something here sooner? Open an issue.
 | **Plugins** | Python plugins add label types without changing the app: fields (incl. search-as-you-type), settings with secrets, own translations. Broken plugins are isolated. See [docs/plugins.md](docs/plugins.md). |
 | **InvenTree** | Part, stock location and stock item labels. The bundled stock item design is editable and shows the part name, IPN, stock item ID and quantity. QR codes use the instance's own barcode format (`/api/barcode/generate/`, JSON fallback on older versions). |
 | **Quick label** | Free text with an optional QR code, emoji or Material Design icon; also the example plugin. |
-| **Several printers** | Brother QL over the network, a "save as image" printer, label size per printer, default printer per plugin, printer choice when printing, a queue per printer. |
+| **Several printers** | Brother QL over the network, a "save as image" printer, label size per printer, defaults per label type and plugin, printer choice when printing, a queue per printer. |
 | **Everyday use** | Copies (one job, cut between), "recent prints" with *print again*, printer status in Settings, network search for printers. |
 | **Running it** | Podman/Docker containers with a healthcheck; `config.yaml` kept out of git; backend test suite (pytest). |
 | **Easy install** | One `curl` command installs to `/srv/tusj` from multi-architecture images (amd64/arm64) published by GitHub Actions. |
@@ -66,7 +66,6 @@ The label editor has die-cut labels, landscape and shrink to fit; Python plugins
 
 Not decided — say so if you'd use one of these.
 
-- **Default printer per label type** within a plugin, e.g. InvenTree parts on 29 mm and locations on 62 mm. Today the default is per plugin.
 - **Print from inside InvenTree**: an InvenTree plugin that sends jobs to Tusj, as an alternative to searching in Tusj.
 - **Install plugins from the app** (upload or git URL) instead of copying them into `plugins/`.
 - **Keep "recent prints" across restarts.**
@@ -82,7 +81,7 @@ Not decided — say so if you'd use one of these.
 | Plugins | Python plugins, not only YAML: plugins need to fetch and process data. They are trusted code, installed by whoever runs Tusj. |
 | Frontend | Plugins never need frontend code; the app builds forms and settings from what the backend describes. |
 | InvenTree | Tusj fetches from InvenTree (search in Tusj → print). An InvenTree-side plugin is not ruled out (see *Ideas*). |
-| Default printer | Per plugin, for the whole installation, not per phone. |
+| Default printer | Installation-wide. Explicit choice takes precedence over the label type, plugin, and system defaults, in that order. |
 | Login | None for now: Tusj runs on a home network, and everyone there may change the settings. |
 | Running on a Pi | In containers, with only the detected USB printers mapped in. |
 | Own labels | Designed in the label editor and stored as JSON in `designs/`; Python plugins are for labels that need code, and can provide data to designs. |

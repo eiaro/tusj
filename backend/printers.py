@@ -66,19 +66,25 @@ def find(config: dict, printer_id: str) -> dict:
     raise AppError(404, "printer_not_found", f"Printer '{printer_id}' not found", printer=printer_id)
 
 
-def default_for(config: dict, plugin_id: str | None) -> dict:
-    """The plugin's default printer if it still exists, else the first printer."""
+def label_defaults(config: dict) -> dict:
+    defaults = config.get("label_printers")
+    return defaults if isinstance(defaults, dict) else {}
+
+
+def resolve(config: dict, printer_id: str | None = None, plugin_id: str | None = None,
+            *, label_type_id: str | None = None) -> dict:
+    """Resolve explicit selection, label preference, plugin preference, then the first printer."""
+    if printer_id is not None:
+        return find(config, printer_id)
     if not config["printers"]:
         raise AppError(400, "no_printer", "No printer is set up")
-    wanted = ((config.get("plugins") or {}).get(plugin_id) or {}).get("printer") if plugin_id else None
-    for p in config["printers"]:
-        if p["id"] == wanted:
-            return p
+    plugin_config = (config.get("plugins") or {}).get(plugin_id) or {}
+    for wanted in (label_defaults(config).get(label_type_id), plugin_config.get("printer")):
+        if isinstance(wanted, str):
+            for printer in config["printers"]:
+                if printer["id"] == wanted:
+                    return printer
     return config["printers"][0]
-
-
-def resolve(config: dict, printer_id: str | None, plugin_id: str | None) -> dict:
-    return find(config, printer_id) if printer_id else default_for(config, plugin_id)
 
 
 def _slug(name: str) -> str:
