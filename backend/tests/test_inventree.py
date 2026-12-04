@@ -16,6 +16,8 @@ PARTS = [
     {"pk": 13, "name": "Resistor 1k", "full_name": "Resistor 1k", "IPN": None, "description": "", "active": True},
 ]
 LOCATIONS = [{"pk": 3, "name": "Drawer 3", "pathstring": "Workshop/Shelf A/Drawer 3", "items": 4}]
+STOCK_ITEM = {"pk": 42, "part": 12, "part_detail": PARTS[0], "location_detail": LOCATIONS[0],
+              "quantity": 250, "serial": "", "batch": "2026-11"}
 TEMPLATES = [{"pk": 1, "name": "Resistance", "units": "ohm"}, {"pk": 2, "name": "Package size", "units": ""}]
 PARAMETERS = {12: [{"part": 12, "data": "10k", "template_detail": TEMPLATES[0]},
                    {"part": 12, "data": "0603", "template_detail": TEMPLATES[1]}]}
@@ -55,9 +57,15 @@ class FakeInvenTree:
             pk = int(path.split("/")[4])
             loc = next((x for x in LOCATIONS if x["pk"] == pk), None)
             return httpx.Response(200, json=loc) if loc else httpx.Response(404, json={"detail": "Not found."})
+        if path in ("/api/stock/", "/api/stock/42/"):
+            assert params["part_detail"] == params["location_detail"] == "true"
+            if path == "/api/stock/42/":
+                return httpx.Response(200, json=STOCK_ITEM)
+            matches = params["search"].lower() in PARTS[0]["name"].lower() or params["search"] == STOCK_ITEM["batch"]
+            return httpx.Response(200, json={"results": [STOCK_ITEM] if matches else []})
         if path == "/api/barcode/generate/" and self.barcode_endpoint:
             body = json.loads(request.content)
-            prefix = {"part": "PA", "stocklocation": "SL"}[body["model"]]
+            prefix = {"part": "PA", "stocklocation": "SL", "stockitem": "SI"}[body["model"]]
             return httpx.Response(200, json={"barcode": f"INV-{prefix}{body['pk']}"})
         return httpx.Response(404, json={"detail": "Not found."})
 

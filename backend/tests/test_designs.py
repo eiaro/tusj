@@ -12,6 +12,7 @@ from media import DOTS_PER_MM, Media
 from tests.test_inventree import inventree, qr_payloads  # noqa: F401 (fixtures)
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "example_designs"
+STOCK_DESIGN = "inventree-stock-item"
 
 
 def simple(**overrides) -> dict:
@@ -215,6 +216,70 @@ def test_inventree_design_prints_a_real_part(inventree, client, sent_jobs, qr_pa
     assert len(sent_jobs) == 1
 
 
+@pytest.mark.parametrize("media_id,lang,barcode", [
+    ("62", "en", "INV-SI42"),
+    ("62x29", "nb", '{"stockitem": 42}'),
+])
+def test_stock_item_lookup_preview_and_save_as_image(
+    inventree, client, prints_dir, qr_payloads, monkeypatch, media_id, lang, barcode,
+):
+    monkeypatch.setattr(design, "EXAMPLES_DIR", EXAMPLES)
+    design.add_examples()
+    inventree.barcode_endpoint = media_id == "62"
+    label_id = f"designs.{STOCK_DESIGN}"
+    label_types = {lt["id"]: lt for lt in client.get("/label-types").json()}
+    assert {"inventree.part", "inventree.location", label_id} <= set(label_types)
+    stock_label = label_types[label_id]
+    assert stock_label["name"] == {"en": "InvenTree stock item", "nb": "InvenTree-lagervare"}
+    (lookup,) = stock_label["fields"]
+    assert (lookup["id"], lookup["type"], lookup["required"]) == ("stockitem", "lookup", True)
+    assert set(lookup["placeholder"]) == {"en", "nb"}
+    assert stock_label["media"]["id"] == "62" and stock_label["media_ok"]
+
+    search = client.get(f"/label-types/{label_id}/search/stockitem", params={"q": "resistor", "lang": lang})
+    assert search.status_code == 200
+    (hit,) = search.json()
+    assert hit["value"] == "42" and "Resistor 10k" in hit["label"]
+    assert client.get("/designs/sources/inventree.stockitem/search?q=2026-11").json() == [hit]
+    values = {"stockitem": hit["value"]}
+
+    editor_url = f"/designs/{STOCK_DESIGN}"
+    response = client.get(editor_url)
+    assert response.status_code == 200
+    draft = response.json()
+    if media_id != draft["media"]:
+        draft["media"] = media_id
+        assert client.put(editor_url, json=draft).status_code == 200
+        assert client.get(editor_url).json()["media"] == media_id
+        mismatch = client.post(f"/preview/{label_id}", json=values)
+        assert mismatch.status_code == 400
+        assert mismatch.json()["detail"]["code"] == "media_not_supported"
+
+    editor_request = {"design": draft, "values": values}
+    resolved = client.post("/designs/values", json=editor_request).json()
+    assert resolved["stockitem.part"] == "Resistor 10k"
+    assert resolved["stockitem.ipn"] == "R-10K"
+    assert resolved["stockitem.pk"] == "42"
+    assert resolved["stockitem.quantity"] == "250"
+    editor_preview = png(client.post(f"/designs/preview?lang={lang}", json=editor_request))
+
+    printer = client.post("/printers", json={"name": "Archive", "driver": "file", "media": media_id})
+    assert printer.status_code == 200, printer.text
+    params = {"printer": printer.json()["id"], "lang": lang}
+    preview = png(client.post(f"/preview/{label_id}", params=params, json=values))
+    media = Media.from_label(media_id)
+    assert preview.size == (media.width_px, media.height_px or round(29 * DOTS_PER_MM))
+    assert editor_preview.tobytes() == preview.tobytes()
+
+    printed = client.post(f"/print/{label_id}", params=params, json=values)
+    assert printed.status_code == 200, printed.text
+    assert printed.json()["status"] == "saved"
+    assert printed.json()["label_type"] == stock_label["name"][lang]
+    with Image.open(prints_dir.parent / printed.json()["file"]) as saved:
+        assert saved.size == preview.size and saved.tobytes() == preview.tobytes()
+    assert qr_payloads == [barcode] * 3
+
+
 def test_design_needs_its_data_source(client):
     client.put("/designs/part", json=part_design())
     client.put("/plugins/inventree", json={"enabled": False})
@@ -235,6 +300,31 @@ def test_examples_are_added_once(designs_dir, monkeypatch):
     design.add_examples()
     assert not (designs_dir / names[0]).exists()
     assert (designs_dir / names[1]).read_text(encoding="utf-8") == "{}"
+
+
+def test_stock_example_is_seeded_once_on_upgrade(designs_dir, tmp_path, monkeypatch):
+    previous_examples = tmp_path / "previous-examples"
+    previous_examples.mkdir()
+    for name in ("freezer.json", "inventree-part.json"):
+        shutil.copyfile(EXAMPLES / name, previous_examples / name)
+    monkeypatch.setattr(design, "EXAMPLES_DIR", previous_examples)
+    design.add_examples()
+    (designs_dir / "freezer.json").unlink()
+    part = design.save("inventree-part", {**part_design(), "name": "My part label"})
+
+    monkeypatch.setattr(design, "EXAMPLES_DIR", EXAMPLES)
+    design.add_examples()
+    stock = design.load(STOCK_DESIGN)
+    assert stock["source"] == "inventree.stockitem"
+    assert not (designs_dir / "freezer.json").exists()
+    assert design.load("inventree-part") == part
+
+    edited_stock = design.save(STOCK_DESIGN, {**stock, "name": "My stock label"})
+    design.add_examples()
+    assert design.load(STOCK_DESIGN) == edited_stock
+    design.delete(STOCK_DESIGN)
+    design.add_examples()
+    assert not (designs_dir / f"{STOCK_DESIGN}.json").exists()
 
 
 def test_values_show_what_each_placeholder_holds(client):

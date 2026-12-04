@@ -4,6 +4,10 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- A bundled InvenTree stock item label for 62 mm endless tape, with part name, IPN, stock item ID, quantity and a stock item QR code. Search, preview and print from the phone, or edit and republish the design for other media.
+
 ### Changed
 
 - Compose and the Raspberry Pi installer now default to the stable `latest` backend and frontend images on amd64 and arm64. Installer updates preserve `TUSJ_IMAGE_TAG` settings in `.env`. Set `TUSJ_IMAGE_TAG=edge` to follow `main` or use a version tag to pin a release. Source builds remain available with `--build`.
