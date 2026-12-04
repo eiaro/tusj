@@ -181,7 +181,7 @@ def test_installer_updates_image_default_and_preserves_explicit_tags(env, tag):
         assert services[service]["image"] == (
             "${TUSJ_REGISTRY:-ghcr.io/eiaro}/tusj-" + service + ":${TUSJ_IMAGE_TAG:-latest}"
         )
-        assert services[service]["build"] == f"./{service}"
+        assert services[service]["build"] == {"context": ".", "dockerfile": f"{service}/Containerfile"}
     if tag is None:
         assert not dotenv.exists()
     else:

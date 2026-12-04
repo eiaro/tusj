@@ -7,7 +7,9 @@ name: tusj
 services:
   backend:
     image: ${TUSJ_REGISTRY:-ghcr.io/eiaro}/tusj-backend:${TUSJ_IMAGE_TAG:-latest}
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Containerfile
     ports:
       - "8000:8000"
     volumes:
@@ -28,7 +30,9 @@ services:
 
   frontend:
     image: ${TUSJ_REGISTRY:-ghcr.io/eiaro}/tusj-frontend:${TUSJ_IMAGE_TAG:-latest}
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Containerfile
     ports:
       - "8080:80"  # rootless Podman can't bind ports below 1024
     depends_on:

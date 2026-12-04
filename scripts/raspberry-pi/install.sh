@@ -111,7 +111,7 @@ else
 fi
 
 usb_script="$repo_root/scripts/raspberry-pi/usb.sh"
-required_files=(compose.yaml config.example.yaml)
+required_files=(compose.yaml config.example.yaml LICENSE THIRD_PARTY_NOTICES.md .dockerignore)
 if [[ "$usb" == true ]]; then
   required_files+=(scripts/raspberry-pi/usb.sh)
 fi
@@ -205,7 +205,7 @@ for user_dir in templates; do
   done < <(find "$repo_root/$user_dir" -type f -not -path '*/__pycache__/*' -print0)
 done
 
-for app_dir in backend frontend templates; do
+for app_dir in backend frontend templates licenses; do
   cp -a "$repo_root/$app_dir" "$install_dir/"
 done
 
@@ -215,6 +215,9 @@ if ((${#backups[@]})); then
   printf 'To keep your own label types across updates, give them new file names.\n'
 fi
 cp "$repo_root/compose.yaml" "$install_dir/compose.yaml"
+for build_file in LICENSE THIRD_PARTY_NOTICES.md .dockerignore; do
+  cp "$repo_root/$build_file" "$install_dir/$build_file"
+done
 if [[ ! -e "$install_dir/config.yaml" ]]; then
   cp "$repo_root/config.example.yaml" "$install_dir/config.yaml"
 elif [[ ! -f "$install_dir/config.yaml" ]]; then

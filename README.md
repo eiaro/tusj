@@ -199,4 +199,6 @@ What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadma
 
 Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses [brother-ql-next](https://pypi.org/project/brother-ql-next/0.12.0/), which is licensed under GPL-3.0-only.
 
+The combined backend application is distributed under GPLv3. Instructions for downloading the exact sources for a container build are in [Container distribution and source](docs/distribution.md). See also [Third-party notices](THIRD_PARTY_NOTICES.md).
+
 If Tusj is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/eiaro).
