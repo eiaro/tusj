@@ -27,9 +27,19 @@ class QuickLabel(LabelType):
                               ":tada:) eller et Material Design-ikon (mdi:home)."}),
         ]
 
-    def symbol_image(self, values, ctx: RenderContext):
+    @staticmethod
+    def symbol_text(values):
         # Labels saved before the field was renamed have a bare link in "qr".
-        text = values.get("symbol") or (f"QR {values['qr']}" if values.get("qr") else None)
+        return values.get("symbol") or (f"QR {values['qr']}" if values.get("qr") else None)
+
+    def history_values(self, values):
+        saved = super().history_values(values)
+        if values.get("qr") and not saved.get("symbol"):
+            saved["symbol"] = self.symbol_text(values)
+        return saved
+
+    def symbol_image(self, values, ctx: RenderContext):
+        text = self.symbol_text(values)
         if not text:
             return None
         try:

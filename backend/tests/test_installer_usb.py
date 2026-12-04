@@ -145,6 +145,22 @@ def test_no_printers(env):
     assert "podman compose -f compose.yaml up -d" in env.calls()
 
 
+def test_installer_creates_and_preserves_history_directory(env):
+    result = env.run("--docker")
+    assert result.returncode == 0, result.stderr
+    data = env.install_dir / "data"
+    assert data.is_dir()
+    if os.name == "posix":
+        assert data.stat().st_mode & 0o777 == 0o700
+    history = data / "print-history.sqlite3"
+    history.write_bytes(b"existing history")
+
+    result = env.run("--docker")
+    assert result.returncode == 0, result.stderr
+    assert history.read_bytes() == b"existing history"
+    assert "./data:/data" in (env.install_dir / "compose.yaml").read_text()
+
+
 @pytest.mark.parametrize("tag", [None, "edge", "v0.3.0"])
 def test_installer_updates_image_default_and_preserves_explicit_tags(env, tag):
     import yaml

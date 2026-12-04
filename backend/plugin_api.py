@@ -176,6 +176,11 @@ class LabelType:
     def fields(self) -> list[dict]:
         return []
 
+    def history_values(self, values: dict) -> dict:
+        """Declared print inputs to retain for Print again. Mark private fields sensitive=True."""
+        return {spec["id"]: values[spec["id"]] for spec in self.fields()
+                if not spec.get("sensitive") and spec["id"] in values}
+
     def search(self, field_id: str, query: str, lang: str) -> list[dict]:
         """Options for a 'lookup' field matching `query`."""
         return []

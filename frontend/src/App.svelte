@@ -117,9 +117,9 @@
     toast = null
     try {
       const result = await printLabel(selectedId, $state.snapshot(values), i18n.locale, printerId, copies)
-      toast = { ok: true, status: result.status, copies: result.copies }
+      toast = { ok: true, status: result.status, copies: result.copies, historyWarning: result.history_saved === false }
     } catch (e) {
-      toast = { ok: false, error: e }
+      toast = { ok: false, error: e, historyWarning: e.params?.history_saved === false }
     } finally {
       printing = false
     }
@@ -179,6 +179,7 @@
       <div class="actions">
         {#if toast}
           <p class="toast" class:error={!toast.ok}>{toast.ok ? `✓ ${t(`form.status.${toast.status}`)}${toast.copies > 1 ? ` (${t('form.copiesDone', { n: toast.copies })})` : ''}` : errorText(toast.error)}</p>
+          {#if toast.historyWarning}<p class="error" role="status">{t('jobs.historyWarning')}</p>{/if}
         {/if}
         {#if choosingPrinter}
           <ul class="printer-choice" aria-label={t('form.choosePrinter')}>

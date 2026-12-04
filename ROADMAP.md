@@ -18,7 +18,7 @@ Have an idea or need something here sooner? Open an issue.
 | **InvenTree** | Part, stock location and stock item labels. The bundled stock item design is editable and shows the part name, IPN, stock item ID and quantity. QR codes use the instance's own barcode format (`/api/barcode/generate/`, JSON fallback on older versions). |
 | **Quick label** | Free text with an optional QR code, emoji or Material Design icon; also the example plugin. |
 | **Several printers** | Brother QL over the network, a "save as image" printer, label size per printer, defaults per label type and plugin, printer choice when printing, a queue per printer. |
-| **Everyday use** | Copies (one job, cut between), "recent prints" with *print again*, printer status in Settings, network search for printers. |
+| **Everyday use** | Copies (one job, cut between), persistent recent prints with *print again*, printer status in Settings, network search for printers. |
 | **Running it** | Podman/Docker containers with a healthcheck; `config.yaml` kept out of git; backend test suite (pytest). |
 | **Easy install** | One `curl` command installs to `/srv/tusj` from multi-architecture images (amd64/arm64) published by GitHub Actions. |
 | **Raspberry Pi and USB** | Runs on a Pi (ARM64) with a QL-700 over USB, tested on real hardware. `install.sh --usb` finds connected QL printers and maps only those into the container. See [docs/usb-printers.md](docs/usb-printers.md). |
@@ -68,7 +68,6 @@ Not decided — say so if you'd use one of these.
 
 - **Print from inside InvenTree**: an InvenTree plugin that sends jobs to Tusj, as an alternative to searching in Tusj.
 - **Install plugins from the app** (upload or git URL) instead of copying them into `plugins/`.
-- **Keep "recent prints" across restarts.**
 - **A4 reports** on an ordinary office printer over IPP/AirPrint, e.g. a parts list or a sheet of labels.
 - **Black/red printing** on two-colour tape (DK-22251), e.g. allergens in red.
 

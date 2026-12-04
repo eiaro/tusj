@@ -16,6 +16,7 @@ services:
       - ./plugins:/plugins:ro
       - ./prints:/prints        # PNGs from "file" printers
       - ./designs:/designs      # writable: labels published from the label editor
+      - ./data:/data            # writable: SQLite print history
       - ./config.yaml:/config.yaml  # writable: the app saves printers and plugin settings here
     restart: always
     healthcheck:

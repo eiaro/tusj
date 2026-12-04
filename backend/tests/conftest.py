@@ -135,8 +135,11 @@ def fake_printer():
 
 
 @pytest.fixture(autouse=True)
-def empty_job_log():
-    main.jobs.clear()
+def jobs_db(tmp_path, monkeypatch):
+    """Each test uses its own persistent store, also used when it restarts the app."""
+    path = tmp_path / "data" / "print-history.sqlite3"
+    monkeypatch.setattr(main, "jobs", main.JobLog(path))
+    return path
 
 
 @pytest.fixture(autouse=True)
