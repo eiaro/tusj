@@ -62,9 +62,7 @@ jobs:
       matrix:
         include:
           - name: backend
-            context: ./backend
           - name: frontend
-            context: ./frontend
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -74,6 +72,14 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Install OCI archive tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends skopeo
+
+      - name: Reserve source reference
+        id: source
+        run: |
+          echo "ref=ghcr.io/eiaro/tusj-${{ matrix.name }}:source-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GitHub Container Registry
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -96,14 +102,49 @@ jobs:
             type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
 
-      - name: Build and publish
+      - name: Build candidate images locally
         uses: docker/build-push-action@v6
         with:
-          context: ${{ matrix.context }}
-          file: ${{ matrix.context }}/Containerfile
+          context: .
+          file: ${{ matrix.name }}/Containerfile
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+          outputs: type=oci,dest=${{ runner.temp }}/candidate.oci.tar
+          provenance: false
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.github.eiaro.tusj.corresponding-source=${{ steps.source.outputs.ref }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Inventory exact images and collect their source
+        env:
+          SERVICE: ${{ matrix.name }}
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+        run: |
+          archive="$RUNNER_TEMP/candidate.oci.tar"
+          inventory="$RUNNER_TEMP/inventory"
+          source="$RUNNER_TEMP/source"
+          for arch in amd64 arm64; do
+            image="tusj-audit-$SERVICE:$arch"
+            skopeo --override-os linux --override-arch "$arch" copy \
+              "oci-archive:$archive" "docker-daemon:$image"
+            bash scripts/distribution/inventory.sh "$SERVICE" "$image" "linux/$arch" "$inventory/$arch"
+          done
+          python3 scripts/distribution/verify.py "$archive" "$inventory" "$GITHUB_SHA" "$SOURCE_REF"
+          python3 scripts/distribution/collect-source.py "$SERVICE" "$inventory" "$source"
+          git archive --format=tar.gz --prefix=tusj/ --output="$source/tusj-$GITHUB_SHA.tar.gz" "$GITHUB_SHA"
+          cp docs/distribution.md "$source/README.md"
+          printf '%s\n' "$GITHUB_SHA" > "$source/REVISION"
+          printf '%s\n' "$SOURCE_REF" > "$source/SOURCE-REF"
+          (cd "$source"; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > "$source/SHA256SUMS"
+
+      - name: Publish source before application tags
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          SOURCE_REF: ${{ steps.source.outputs.ref }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          mapfile -t tags <<< "$TAGS"
+          bash scripts/distribution/publish.sh "$RUNNER_TEMP/candidate.oci.tar" "$RUNNER_TEMP/source" "$SOURCE_REF" "${tags[@]}"

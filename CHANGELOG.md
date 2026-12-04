@@ -4,15 +4,18 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
 ### Added
 
-- Recent prints and **Print again** survive backend restarts using local SQLite storage in `data/`. History keeps 50 recent jobs, and unfinished jobs are marked interrupted at startup.
-- Default printers per label type, including published editor designs. Settings can set or clear the preference. Preview and print use the selected printer, then the label, plugin, and system defaults.
-- A bundled InvenTree stock item label for 62 mm endless tape, with part name, IPN, stock item ID, quantity and a stock item QR code. Search, preview and print from the phone, or edit and republish the design for other media.
+- Recent prints and **Print again** survive restarts. Tusj keeps the last 50 jobs in `data/print-history.sqlite3` and marks unfinished jobs as interrupted after a restart.
+- Set a default printer for each label type, including published designs. An explicit printer choice takes precedence, followed by the label, plugin, and system defaults.
+- Search, preview, and print the new InvenTree stock item label from your phone. It includes the part name, IPN, stock item ID, quantity, and a QR code for the stock item. The bundled design uses 62 mm endless tape and can be edited for other media.
 
 ### Changed
 
-- Compose and the Raspberry Pi installer now default to the stable `latest` backend and frontend images on amd64 and arm64. Installer updates preserve `TUSJ_IMAGE_TAG` settings in `.env`. Set `TUSJ_IMAGE_TAG=edge` to follow `main` or use a version tag to pin a release. Source builds remain available with `--build`.
+- Compose and the Raspberry Pi installer now default to stable `latest` images for amd64 and arm64. The installer preserves explicit image tags in `.env`. Set `TUSJ_IMAGE_TAG=edge` to follow `main`, or use a version tag to pin a release. Source builds remain available with `--build`.
+- Back up the installation’s `data/` directory to preserve print history. On upgrade from v0.3.0, persistent history starts empty because earlier jobs were kept in memory.
 
 ## [0.3.0] — 2026-11-21
 
@@ -97,7 +100,8 @@ The first public version: label printing from your phone to a Brother QL printer
 
 See the [roadmap](ROADMAP.md) for what's next.
 
-[Unreleased]: https://github.com/eiaro/tusj/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/eiaro/tusj/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/eiaro/tusj/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eiaro/tusj/releases/tag/v0.3.0
 [0.2.0]: https://github.com/eiaro/tusj/releases/tag/v0.2.0
 [0.1.0-alpha]: https://github.com/eiaro/tusj/releases/tag/v0.1.0-alpha

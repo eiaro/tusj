@@ -40,7 +40,7 @@ The editor is new: it works on a desktop browser, and designs made in it are the
 
 ### USB printers
 
-- [ ] Report the printer's real status over USB: *printed*, or the error (empty roll, wrong tape) instead of just *sent*.
+- [ ] Verify on hardware when USB printing reports *printed* and how it reports errors such as an empty roll or wrong tape.
 - [ ] Search for USB printers in Settings, not only in the installer.
 
 ---

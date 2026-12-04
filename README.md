@@ -40,7 +40,7 @@ The installer pulls prebuilt images, so nothing is compiled on the machine. Open
 
 Tusj needs a **64-bit OS**: on a Raspberry Pi 3, 4 or 5, install *Raspberry Pi OS Lite (64-bit)* with Raspberry Pi Imager. The installer stops with an explanation on a 32-bit OS.
 
-The installer and Compose pull the latest stable release for both services by default. To pin a release, set `TUSJ_IMAGE_TAG=v0.3.0` in `/srv/tusj/.env`. To opt into builds from `main`, set `TUSJ_IMAGE_TAG=edge`. You can also pass the variable in the environment of the installer.
+The installer and Compose pull the latest stable release for both services by default. To pin a release, set `TUSJ_IMAGE_TAG=v0.4.0` in `/srv/tusj/.env`. To opt into builds from `main`, set `TUSJ_IMAGE_TAG=edge`. You can also pass the variable in the environment of the installer.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eiaro/tusj/main/scripts/raspberry-pi/install.sh | bash
@@ -132,17 +132,17 @@ Preferences are saved in the optional `label_printers` mapping in `config.yaml`,
 
 ### Print history
 
-Tusj creates `data/print-history.sqlite3` on first startup, including when upgrading an installation without a database. The installer keeps it under `/srv/tusj/data/` by default, and Compose mounts that directory at `/data` in the backend. For a standalone backend, set `TUSJ_DATA_DIR` to use a different writable directory. Keep the data directory with the installation when recreating the container.
+Tusj creates `data/print-history.sqlite3` on first startup, including when upgrading an installation without a database. On upgrade from v0.3.0, the database starts empty because earlier jobs were kept in memory. The installer keeps it under `/srv/tusj/data/` by default, and Compose mounts that directory at `/data` in the backend. For a standalone backend, set `TUSJ_DATA_DIR` to use a different writable directory. Keep the data directory with the installation when recreating the container.
 
 Recent prints shows the newest 50 jobs. Tusj removes older finished records as new results are recorded. It retains unfinished records until they finish or a backend restart marks them interrupted. An interrupted job may already have reached the printer. Tusj never replays it automatically. Use **Print again** only after checking the output. A saved job uses its original printer if that printer still exists, or the label's current default otherwise. Reprinting still requires an available label type and compatible media.
 
-Stop the backend before copying or restoring the data directory for a backup. Back up `prints/` separately if you want to keep saved PNGs. History stores submitted label inputs for reprinting, so it can contain personal or inventory data. Plugin settings, credentials and API tokens from configuration are excluded. Keep secrets out of label text and QR contents. Anyone who can access Tusj can read its print history, so protect the database and backups as you would the label data.
+Stop the backend before copying or restoring the data directory for a backup. Rootful Docker can create the database as root, so use an account that can read it for the backup. Back up `prints/` separately if you want to keep saved PNGs. History stores submitted label inputs for reprinting, so it can contain personal or inventory data. Plugin settings, credentials and API tokens from configuration are excluded. Keep secrets out of label text and QR contents. Anyone who can access Tusj can read its print history, so protect the database and backups as you would the label data.
 
 If Tusj cannot record a job before submission, it stops before sending anything. If recording the outcome fails after a submission attempt, Tusj reports the driver outcome with a history warning. Check the printer or output file before retrying.
 
 ## Configuration
 
-Everything lives in `config.yaml` and most of it is edited from the app. It is not tracked by git because it holds plugin API tokens; `config.example.yaml` shows the format. `TUSJ_CONFIG=/path/to/other.yaml` points the backend at a different file.
+Printer and plugin settings live in `config.yaml` and can be edited from the app. Git ignores this file because it holds plugin API tokens. See `config.example.yaml` for the format. Set `TUSJ_CONFIG=/path/to/other.yaml` to use a different file.
 
 | | |
 |---|---|
@@ -189,11 +189,16 @@ The tests never touch your `config.yaml` or a real printer.
 
 **Alpha** — it works, but expect rough edges. Known gaps:
 
-- USB printing is written but not yet tested on real hardware.
 - The label editor is new and made for a computer, not the phone. Barcodes and images aren't in it yet.
 - Die-cut labels only work with designs from the label editor, and narrow tape (12 mm) would look better with rotated text.
 - No login: anyone on your network can change the settings.
 
 What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadmap](ROADMAP.md)**.
+
+## License
+
+Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses [brother-ql-next](https://pypi.org/project/brother-ql-next/0.12.0/), which is licensed under GPL-3.0-only.
+
+The combined backend application is distributed under GPLv3. Instructions for downloading the exact sources for a container build are in [Container distribution and source](docs/distribution.md). See also [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 If Tusj is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/eiaro).
