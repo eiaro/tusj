@@ -1,5 +1,5 @@
 <script>
-  // The last print jobs (kept by the backend until it restarts), with "print again".
+  // The last print jobs, with "print again".
   import { getJobs, reprintJob } from './api.js'
   import { errorText, i18n, pick, t } from './i18n.svelte.js'
 
@@ -18,6 +18,7 @@
   async function load() {
     try {
       jobs = await getJobs()
+      loadError = null
     } catch (e) {
       loadError = e
     }
@@ -36,14 +37,15 @@
   }
 
   async function again(job) {
+    if (job.status === 'interrupted' && !confirm(t('jobs.confirmInterrupted'))) return
     busy = job.id
     status = null
     try {
       const result = await reprintJob(job.id)
-      status = { job: job.id, ok: true, status: result.status }
+      status = { job: job.id, ok: true, status: result.status, historyWarning: result.history_saved === false }
       await load()
     } catch (e) {
-      status = { job: job.id, ok: false, error: e }
+      status = { job: job.id, ok: false, error: e, historyWarning: e.params?.history_saved === false }
       await load()
     } finally {
       busy = null
@@ -53,8 +55,9 @@
 
 {#if loadError}
   <p class="error">{errorText(loadError)}</p>
-{:else if !jobs}
-  <p class="muted">{t('common.loading')}</p>
+{/if}
+{#if !jobs}
+  {#if !loadError}<p class="muted">{t('common.loading')}</p>{/if}
 {:else if !jobs.length}
   <p class="muted">{t('jobs.empty')}</p>
 {:else}
@@ -72,13 +75,14 @@
             {/if}
           </span>
         </div>
-        <button type="button" disabled={busy !== null} onclick={() => again(job)}>
+        <button type="button" disabled={busy !== null || job.status === 'pending'} onclick={() => again(job)}>
           {busy === job.id ? t('form.printing') : t('jobs.again')}
         </button>
       </li>
       {#if status?.job === job.id}
         <li class="result" class:error={!status.ok}>
           {status.ok ? `✓ ${t(`form.status.${status.status}`)}` : errorText(status.error)}
+          {#if status.historyWarning}<span class="error">{t('jobs.historyWarning')}</span>{/if}
         </li>
       {/if}
     {/each}

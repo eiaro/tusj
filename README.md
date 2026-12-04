@@ -130,6 +130,16 @@ Preferences are saved in the optional `label_printers` mapping in `config.yaml`,
 
 > Over the network a QL printer can't report back, so the status is "sent" — an empty roll or an open cover isn't detected. USB can report back.
 
+### Print history
+
+Tusj creates `data/print-history.sqlite3` on first startup, including when upgrading an installation without a database. The installer keeps it under `/srv/tusj/data/` by default, and Compose mounts that directory at `/data` in the backend. For a standalone backend, set `TUSJ_DATA_DIR` to use a different writable directory. Keep the data directory with the installation when recreating the container.
+
+Recent prints shows the newest 50 jobs. Tusj removes older finished records as new results are recorded. It retains unfinished records until they finish or a backend restart marks them interrupted. An interrupted job may already have reached the printer. Tusj never replays it automatically. Use **Print again** only after checking the output. A saved job uses its original printer if that printer still exists, or the label's current default otherwise. Reprinting still requires an available label type and compatible media.
+
+Stop the backend before copying or restoring the data directory for a backup. Back up `prints/` separately if you want to keep saved PNGs. History stores submitted label inputs for reprinting, so it can contain personal or inventory data. Plugin settings, credentials and API tokens from configuration are excluded. Keep secrets out of label text and QR contents. Anyone who can access Tusj can read its print history, so protect the database and backups as you would the label data.
+
+If Tusj cannot record a job before submission, it stops before sending anything. If recording the outcome fails after a submission attempt, Tusj reports the driver outcome with a history warning. Check the printer or output file before retrying.
+
 ## Configuration
 
 Everything lives in `config.yaml` and most of it is edited from the app. It is not tracked by git because it holds plugin API tokens; `config.example.yaml` shows the format. `TUSJ_CONFIG=/path/to/other.yaml` points the backend at a different file.
@@ -139,7 +149,7 @@ Everything lives in `config.yaml` and most of it is edited from the app. It is n
 | App | `http://<host>:8080` |
 | API | `http://<host>:8000` — interactive docs at `/docs` |
 | Health | `GET /health`, used by the container healthcheck |
-| Mounted into the backend | `config.yaml`, `templates/`, `plugins/` (your own), `designs/`, `prints/` |
+| Mounted into the backend | `config.yaml`, `templates/`, `plugins/` (your own), `designs/`, `prints/`, `data/` |
 
 ## Translations
 
@@ -183,7 +193,6 @@ The tests never touch your `config.yaml` or a real printer.
 - The label editor is new and made for a computer, not the phone. Barcodes and images aren't in it yet.
 - Die-cut labels only work with designs from the label editor, and narrow tape (12 mm) would look better with rotated text.
 - No login: anyone on your network can change the settings.
-- The "recent prints" list is cleared when the backend restarts.
 
 What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadmap](ROADMAP.md)**.
 

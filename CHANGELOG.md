@@ -6,6 +6,7 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ### Added
 
+- Recent prints and **Print again** survive backend restarts using local SQLite storage in `data/`. History keeps 50 recent jobs, and unfinished jobs are marked interrupted at startup.
 - Default printers per label type, including published editor designs. Settings can set or clear the preference. Preview and print use the selected printer, then the label, plugin, and system defaults.
 - A bundled InvenTree stock item label for 62 mm endless tape, with part name, IPN, stock item ID, quantity and a stock item QR code. Search, preview and print from the phone, or edit and republish the design for other media.
 

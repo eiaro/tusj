@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel
 from threading import RLock
 import io
+import logging
 import os
 import yaml
 
@@ -21,15 +22,18 @@ from version import __version__
 
 # TUSJ_CONFIG points to another config file, e.g. to try things without touching the real one.
 CONFIG_FILE = Path(os.environ.get("TUSJ_CONFIG") or Path(__file__).parent.parent / "config.yaml")
+DATA_DIR = Path(os.environ.get("TUSJ_DATA_DIR") or Path(__file__).resolve().parent.parent / "data")
 CONFIG_LOCK = RLock()
 
 registry = Registry()
-jobs = JobLog()
+jobs = JobLog(DATA_DIR / "print-history.sqlite3")
+logger = logging.getLogger(__name__)
 MAX_COPIES = 50
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    jobs.initialize()
     designs.add_examples()
     registry.load()
     registry.configure(load_config().get("plugins"))
@@ -242,20 +246,38 @@ def preview_label(label_type_id: str, values: dict, lang: str | None = None, pri
     return Response(buf.getvalue(), media_type="image/png", headers=headers)
 
 
+def _finish_job(job_id: int, **outcome) -> bool:
+    try:
+        jobs.finish(job_id, **outcome)
+    except AppError:
+        # Submission already happened or was attempted. Preserve its response and never retry it here.
+        logger.error("Could not record the final outcome of print job %s", job_id)
+        return False
+    return True
+
+
 def do_print(label_type_id: str, values: dict, lang: str, printer: str | None, copies: int) -> dict:
     if not 1 <= copies <= MAX_COPIES:
         raise AppError(400, "invalid_copies", f"Copies must be between 1 and {MAX_COPIES}", max=MAX_COPIES)
     lt, printer_cfg, _, image = render_label(label_type_id, values, lang, printer)
-    entry = {"label_type": label_type_id, "label_name": lt.name, "values": values, "lang": lang,
-             "printer": printer_cfg["id"], "copies": copies}
+    job_id = jobs.begin(label_type=label_type_id, label_name=lt.name, values=lt.history_values(values),
+                        lang=lang, printer=printer_cfg["id"], copies=copies)
     try:
         result = printers.print_image(printer_cfg, image, job_name=label_type_id, copies=copies)
     except AppError as e:
-        jobs.add(**entry, error=e.to_detail())
+        if not _finish_job(job_id, error=e.to_detail()):
+            e.params["history_saved"] = False
         raise
-    job = jobs.add(**entry, status=result["status"])
+    except Exception as exc:
+        logger.exception("Unexpected failure submitting print job %s", job_id)
+        error = AppError(500, "print_outcome_unknown", "Print outcome is unknown. Check the printer before retrying.")
+        if not _finish_job(job_id, status="interrupted", error=error.to_detail()):
+            error.params["history_saved"] = False
+        raise error from exc
+    if not _finish_job(job_id, status=result["status"]):
+        result["history_saved"] = False
     return {**result, "printer": printer_cfg["id"], "label_type": localized(lt.name, lang), "copies": copies,
-            "job": job["id"]}
+            "job": job_id}
 
 
 @app.post("/print/{label_type_id}")
@@ -357,7 +379,7 @@ def design_values(req: DesignPreview, lang: str | None = None):
 
 @app.get("/jobs")
 def get_jobs():
-    """The last print jobs, newest first (kept in memory; cleared on restart)."""
+    """The last print jobs, newest first."""
     return jobs.list()
 
 
@@ -366,6 +388,8 @@ def reprint_job(job_id: int):
     job = jobs.get(job_id)
     if job is None:
         raise AppError(404, "job_not_found", f"Job {job_id} not found", job=job_id)
+    if job["status"] == "pending":
+        raise AppError(409, "job_pending", "This print job has no recorded outcome yet", job=job_id)
     # Same printer if it still exists, else the label type's default.
     config = load_config()
     printer = job["printer"] if any(p["id"] == job["printer"] for p in config["printers"]) else None

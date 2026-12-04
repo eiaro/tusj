@@ -9,3 +9,4 @@ compose.usb.yaml
 /plugins/*
 !/plugins/README.md
 /designs/
+/data/

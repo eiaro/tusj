@@ -226,6 +226,8 @@ mkdir -p "$install_dir/prints"
 # plugins/ holds your own plugins; designs/ holds labels made in the label editor (the app adds
 # its example designs there itself, once each, so updating never touches your designs).
 mkdir -p "$install_dir/plugins" "$install_dir/designs"
+# History contains label inputs. Restrict new directories to the install user.
+(umask 077; mkdir -p "$install_dir/data")
 
 printf 'Installed Tusj files in %s using %s.\n' "$install_dir" "$selected_runtime"
 
