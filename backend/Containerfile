@@ -31,10 +31,9 @@ RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
 COPY backend/ .
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/tusj/
 COPY licenses/ /usr/share/licenses/tusj/
-RUN cp /usr/local/lib/python3.12/site-packages/brother_ql_next-0.12.0.dist-info/licenses/LICENSE \
-        /usr/share/licenses/tusj/GPL-3.0.txt \
-    && test -s /usr/share/licenses/tusj/GPL-3.0.txt \
-    && mkdir -p /usr/share/licenses/tusj/Pictogrammers \
+RUN mkdir -p /usr/share/licenses/tusj/Prent /usr/share/licenses/tusj/Pictogrammers \
+    && cp /usr/local/lib/python3.12/site-packages/prent-0.1.0.dist-info/licenses/LICENSE \
+        /usr/share/licenses/tusj/Prent/LICENSE \
     && cp assets/mdi/LICENSE /usr/share/licenses/tusj/Pictogrammers/LICENSE
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

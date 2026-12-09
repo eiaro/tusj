@@ -27,7 +27,7 @@ usb_attr() {
 
 # Prints one "vendor<TAB>product<TAB>model<TAB>device path" line per supported printer.
 # A supported printer is a Brother (04f9) QL model that exposes a USB printer-class (07)
-# interface, which is what brother_ql's PyUSB backend looks for. Other Brother devices
+# interface, which Prent uses for USB printing. Other Brother devices
 # (P-touch, scanners, a QL in Editor Lite mode) are ignored.
 usb_scan() {
   local sysfs="${TUSJ_USB_SYSFS:-/sys/bus/usb/devices}" lsusb_cmd="${TUSJ_LSUSB:-lsusb}"

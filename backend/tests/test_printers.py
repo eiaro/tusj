@@ -1,12 +1,16 @@
 """Printers: config migration, CRUD API, drivers, default printer per plugin, queueing."""
 import io
+import socket
 import threading
 import time
 
+import prent
 import pytest
 import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
+from prent.drivers.brother_ql_raster import BrotherQLRasterDriver
+from prent.transports.mock import MockFailure, MockTransport, MockTransportFactory
 
 import main
 import printers
@@ -140,7 +144,7 @@ def test_test_missing_lp_device(client):
 def test_test_usb_without_device(client, monkeypatch):
     import usb.core
 
-    monkeypatch.setattr(usb.core, "find", lambda **kw: None)
+    monkeypatch.setattr(usb.core, "find", lambda **kw: [])
     r = client.post("/printers/test", json={**BROTHER, "connection": "usb://0x04f9:0x209d"})
     assert r.json()["detail"]["code"] == "printer_unreachable"
 
@@ -296,28 +300,117 @@ def test_unknown_printer(client):
 
 # --- Brother driver details ---
 
-@pytest.mark.parametrize("connection, backend", [
-    ("tcp://10.0.0.5", "network"), ("usb://0x04f9:0x209d", "pyusb"), ("file:///dev/usb/lp0", "linux_kernel"),
+@pytest.mark.parametrize("connection", ["tcp://10.0.0.5:9101", "usb://0x04f9:0x209d/serial",
+                                        "file:///dev/usb/lp0"])
+def test_submission_preserves_connection(connection, sent_jobs):
+    driver = printers.BrotherQLDriver({**BROTHER, "connection": connection})
+    assert driver.print(Image.new("RGB", (696, 150), "white"), "test") == {"status": "sent"}
+    (config, _), = sent_jobs
+    assert config.connection == connection
+
+
+@pytest.mark.parametrize("media, size", [("62", (696, 150)), ("62x29", (696, 271))])
+def test_print_over_loopback(media, size):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        listener.settimeout(3)
+        connection = f"tcp://127.0.0.1:{listener.getsockname()[1]}"
+        driver = printers.BrotherQLDriver({**BROTHER, "connection": connection, "media": media})
+        image = Image.new("RGB", size, "white")
+        image.putpixel((0, 0), (179, 179, 179))
+        image.putpixel((1, 0), (180, 180, 180))
+
+        assert driver.print(image, "loopback", copies=2) == {"status": "sent"}
+        received, _ = listener.accept()
+        with received:
+            received.settimeout(3)
+            with received.makefile("rb") as stream:
+                data = stream.read()
+    # Brother raster command reference: reset, auto-cut, intermediate print, final feed.
+    assert data.startswith(b"\x00") and data.lstrip(b"\x00").startswith(b"\x1b@")
+    assert b"\x1biM\x40" in data
+    assert b"\x1biA\x01" in data
+    assert b"\x0c" in data
+    assert data.endswith(b"\x1a")
+
+
+@pytest.mark.parametrize("change, code", [
+    ({"model": "QL-500"}, "unsupported_printer_model"),
+    ({"media": "62red"}, "printer_media_incompatible"),
+    ({"media": "102"}, "printer_media_incompatible"),
+    ({"media": "23x23"}, "printer_media_incompatible"),
 ])
-def test_backend_selection(connection, backend):
-    assert printers.BrotherQLDriver({**BROTHER, "id": "x", "connection": connection}).backend == backend
+def test_incompatible_stored_printer_is_reported_without_sending(client, config_file, sent_jobs, change, code):
+    config = _config(config_file)
+    config["printers"][0].update(change)
+    config_file.write_text(yaml.safe_dump(config), encoding="utf-8")
+    before = config_file.read_bytes()
+    assert client.get("/printers").json()[0]["media"] == config["printers"][0]["media"]
+    response = client.post("/printers/test", json=config["printers"][0])
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == code
+    if change.get("media") != "23x23":
+        response = client.post("/print/quick_label.text", json={"title": "test"})
+        assert response.status_code == 400
+        assert response.json()["detail"]["code"] == code
+    assert config_file.read_bytes() == before
+    assert not sent_jobs
 
 
-def test_usb_status_is_reported(client, monkeypatch, config_file):
+def test_partial_usb_write_is_recorded_and_never_retried(client, monkeypatch):
+    connection = "usb://0x04f9:0x2042/serial"
+    assert client.put("/printers/default", json={**BROTHER, "connection": connection}).status_code == 200
+    transport = MockTransport(
+        reading=prent.Support.UNSUPPORTED,
+        writes=[MockFailure(error=prent.TransportTimeoutError, ambiguous=True, delivered=8)],
+    )
+    factory = MockTransportFactory(transport)
+    registry = prent.DriverRegistry()
+    registry.register(BrotherQLRasterDriver(factory))
+    printer_class = prent.Printer
+    monkeypatch.setattr(prent, "Printer", lambda **kwargs: printer_class(registry=registry, **kwargs))
+
+    response = client.post("/print/quick_label.text?copies=2", json={"title": "test"})
+    assert response.status_code == 502
+    assert response.json()["detail"]["code"] == "print_outcome_unknown"
+    assert client.get("/jobs").json()[0]["status"] == "interrupted"
+    assert [request.address.identifier for request in factory.requests] == [connection]
+    assert len(transport.received) == 8 and transport.closed
+
+
+@pytest.mark.parametrize("outcome", [prent.PrintOutcome.PRINTED, prent.PrintOutcome.FAILED,
+                                     prent.PrintOutcome.UNKNOWN])
+def test_usb_outcome_and_history(client, monkeypatch, outcome):
     client.put("/printers/default", json={**BROTHER, "connection": "usb://0x04f9:0x209d"})
+    state = prent.SubmissionState.COMPLETED
+    error = (prent.PrinterError("No media", conditions=(prent.PrinterCondition("no_media", "No media"),),
+                                submission=state) if outcome == prent.PrintOutcome.FAILED else None)
+    submissions = []
 
-    monkeypatch.setattr(printers, "send", lambda **kw: {"outcome": "printed", "did_print": True})
-    assert client.post("/print/quick_label.text", json={"title": "x"}).json()["status"] == "printed"
+    def submit(printer, job):
+        submissions.append(job)
+        return prent.PrintResult(outcome, state, error)
 
-    monkeypatch.setattr(printers, "send", lambda **kw: {
-        "outcome": "error", "did_print": False, "printer_state": {"errors": ["No media when printing"]}})
+    monkeypatch.setattr(prent.Printer, "print", submit)
     r = client.post("/print/quick_label.text", json={"title": "x"})
-    assert r.status_code == 502
-    assert r.json()["detail"]["code"] == "printer_error"
-    assert r.json()["detail"]["params"] == {"errors": "No media when printing"}
+    history = client.get("/jobs").json()[0]
+    assert len(submissions) == 1
+    if outcome == prent.PrintOutcome.PRINTED:
+        assert r.json()["status"] == history["status"] == "printed"
+    else:
+        assert r.status_code == 502
+        assert r.json()["detail"] == history["error"]
+        if outcome == prent.PrintOutcome.FAILED:
+            assert history["status"] is None
+            assert history["error"]["code"] == "printer_error"
+            assert "No media" in history["error"]["params"]["errors"]
+        else:
+            assert history["status"] == "interrupted"
+            assert history["error"]["code"] == "print_outcome_unknown"
 
 
-@pytest.mark.parametrize("model, min_length", [("QL-820NWB", 150), ("QL-500", 295)])
+@pytest.mark.parametrize("model, min_length", [("QL-820NWB", 150), ("QL-550", 295)])
 def test_short_labels_are_padded_to_the_printers_minimum(client, sent_jobs, model, min_length):
     client.put("/printers/default", json={**BROTHER, "model": model})
     r = client.post("/preview/quick_label.text", json={"title": "x"})
@@ -336,15 +429,15 @@ def test_file_printer_keeps_short_labels(client, prints_dir):
 def test_jobs_to_one_printer_run_one_at_a_time(client, monkeypatch):
     active, overlap = [], []
 
-    def slow_send(**kwargs):
+    def slow_submit(printer, job):
         active.append(1)
         if len(active) > 1:
             overlap.append(True)
         time.sleep(0.05)
         active.pop()
-        return {"outcome": "sent", "did_print": False}
+        return prent.PrintResult(prent.PrintOutcome.SENT, prent.SubmissionState.COMPLETED)
 
-    monkeypatch.setattr(printers, "send", slow_send)
+    monkeypatch.setattr(prent.Printer, "print", slow_submit)
     threads = [threading.Thread(target=lambda: client.post("/print/quick_label.text", json={"title": "x"}))
                for _ in range(4)]
     for t in threads:

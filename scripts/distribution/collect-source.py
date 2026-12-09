@@ -3,12 +3,12 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
-import csv
 from email import policy
 from email.parser import BytesParser
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -18,7 +18,6 @@ import tomllib
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
-import zipfile
 
 
 PYTHON_RECIPE = "3d7e95597e56a415d9e4abc0f15877e005d2cb2e"
@@ -123,16 +122,16 @@ def debian_sources(status_files, output):
 
 def pypi_sources(metadata_files, output):
     packages = {}
-    records = {}
     for filename in metadata_files:
         package = BytesParser(policy=policy.compat32).parsebytes(filename.read_bytes())
         packages[package["Name"], package["Version"]] = (
             package.get("License-Expression") or package.get("License") or
             [item for item in package.get_all("Classifier", []) if item.startswith("License ::")]
         )
-        records.setdefault((package["Name"], package["Version"]), []).append(filename.with_name("RECORD"))
-    if not packages or ("brother_ql_next", "0.12.0") not in packages:
-        raise ValueError("Expected installed brother_ql_next 0.12.0 in Python inventory")
+    if ("prent", "0.1.0") not in packages:
+        raise ValueError("Expected installed Prent 0.1.0 in Python inventory")
+    if any(re.sub(r"[-_.]+", "-", name).lower() == "brother-ql-next" for name, _ in packages):
+        raise ValueError("Unexpected legacy Brother library in Python inventory")
     write_json(output / "python-packages.json", [
         dict(name=name, version=version, license=license_text)
         for (name, version), license_text in sorted(packages.items())
@@ -143,10 +142,7 @@ def pypi_sources(metadata_files, output):
         release = json.loads(request(f"https://pypi.org/pypi/{quote(name)}/{quote(version)}/json"))
         source = next((file for file in release["urls"] if file["packagetype"] == "sdist"), None)
         if source is None:
-            if (name, version) != ("typish", "1.9.3"):
-                raise ValueError(f"No verified source archive for wheel-only package {name} {version}")
-            typish_source(output / "pypi", release["urls"], records[item])
-            return
+            raise ValueError(f"No verified source archive for wheel-only package {name} {version}")
         archive = output / "pypi" / safe_name(source["filename"])
         request(source["url"], archive, ("sha256", source["digests"]["sha256"]))
         if name.replace("_", "-").lower() == "pydantic-core":
@@ -155,33 +151,6 @@ def pypi_sources(metadata_files, output):
     build_tools = {tuple(line.split("==", 1)) for line in Path("backend/build-requirements.txt").read_text().splitlines()
                    if line and not line.startswith("#")}
     parallel(collect, set(packages) | build_tools)
-
-
-def typish_source(output, files, records):
-    # The published wheel is pure Python and its source differs from the tag.
-    # Retain its exact modifiable files, plus the upstream setup recipe and license.
-    release = next(file for file in files if file["filename"] == "typish-1.9.3-py3-none-any.whl")
-    wheel = output / release["filename"]
-    request(release["url"], wheel, ("sha256", release["digests"]["sha256"]))
-    request("https://codeload.github.com/ramonhagenaars/typish/tar.gz/refs/tags/v1.9.3",
-            output / "typish-1.9.3-upstream.tar.gz")
-    with zipfile.ZipFile(wheel) as source:
-        for record in records:
-            with record.open(newline="") as stream:
-                installed = {path: digest for path, digest, _ in csv.reader(stream) if path.endswith(".py")}
-            if not any(path.startswith("typish/") for path in installed):
-                raise ValueError(f"No source hashes in {record}")
-            for path, digest in installed.items():
-                raw = source.read(path)
-                expected = base64.urlsafe_b64encode(hashlib.sha256(raw).digest()).decode().rstrip("=")
-                if f"sha256={expected}" != digest:
-                    raise ValueError(f"Installed typish source does not match the release wheel: {path}")
-    (output / "typish-1.9.3-source.txt").write_text(
-        "The PyPI wheel is pure Python and contains the exact distributed .py source files. "
-        "The upstream tag archive contains the packaging recipe and MIT notice. "
-        "Its code differs from the published wheel; use the wheel's source for the distributed files.\n",
-        encoding="utf-8",
-    )
 
 
 def collect_cargo(archive, output):

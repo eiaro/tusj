@@ -1,6 +1,7 @@
 import socket
 import threading
 
+import prent
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -35,15 +36,13 @@ def client(config_file):
 @pytest.fixture
 def sent_jobs(monkeypatch):
     """Capture print jobs instead of sending them to a printer."""
-    import printers
-
     jobs = []
 
-    def fake_send(**kwargs):
-        jobs.append(kwargs)
-        return {"outcome": "sent", "did_print": False}
+    def fake_submit(printer, job):
+        jobs.append((printer.config, job))
+        return prent.PrintResult(prent.PrintOutcome.SENT, prent.SubmissionState.COMPLETED)
 
-    monkeypatch.setattr(printers, "send", fake_send)
+    monkeypatch.setattr(prent.Printer, "print", fake_submit)
     return jobs
 
 

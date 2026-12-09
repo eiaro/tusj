@@ -14,6 +14,7 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ### Changed
 
+- Brother QL printing uses the MIT-licensed Prent 0.1.0 SDK. Existing printer settings and label designs keep their identifiers. See [Brother printer compatibility](docs/brother-printers.md) for unavailable models and media, and how to interpret submission outcomes.
 - Compose and the Raspberry Pi installer now default to stable `latest` images for amd64 and arm64. The installer preserves explicit image tags in `.env`. Set `TUSJ_IMAGE_TAG=edge` to follow `main`, or use a version tag to pin a release. Source builds remain available with `--build`.
 - Back up the installation’s `data/` directory to preserve print history. On upgrade from v0.3.0, persistent history starts empty because earlier jobs were kept in memory.
 

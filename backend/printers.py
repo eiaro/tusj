@@ -14,7 +14,6 @@ Config (config.yaml):
 """
 import ipaddress
 import re
-import socket
 import threading
 import unicodedata
 from collections import defaultdict
@@ -22,19 +21,16 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from brother_ql.backends.helpers import send
-from brother_ql.conversion import convert
-from brother_ql.labels import FormFactor, LabelsManager
-from brother_ql.models import ModelsManager
-from brother_ql.raster import BrotherQLRaster
+import prent
 from PIL import Image
 
 from i18n import AppError
-from media import Media
+from media import MEDIA_GEOMETRY, Media
 
 PRINTS_DIR = Path(__file__).resolve().parent.parent / "prints"
 DRIVERS = ("brother_ql", "file")
 NETWORK_PORT = 9100
+PRENT_DRIVER = "brother_ql_raster"
 
 HOST_RE = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$")
 USB_RE = re.compile(r"^usb://0x[0-9a-fA-F]{4}:0x[0-9a-fA-F]{4}(/[\w.-]+)?$")
@@ -131,7 +127,7 @@ def validate(data: dict) -> dict:
 
     if driver == "brother_ql":
         model = data.get("model")
-        if model not in model_names():
+        if not isinstance(model, str):
             raise AppError(400, "unknown_model", f"Unknown printer model '{model}'", model=str(model))
         connection = str(data.get("connection") or "").strip()
         if connection.startswith("tcp://"):
@@ -139,29 +135,23 @@ def validate(data: dict) -> dict:
         elif not (USB_RE.match(connection) or LP_RE.match(connection)):
             raise AppError(400, "invalid_connection", f"Invalid connection '{connection}'", connection=connection)
         out.update(model=model, connection=connection)
+        BrotherQLDriver(out)._printer()
     return out
 
 
 # --- Options for the settings page ---
 
 def model_names() -> list[str]:
-    return [m.identifier for m in ModelsManager().iter_elements()]
+    return [m.identifier for m in prent.list_models(PRENT_DRIVER)]
 
 
 def media_options() -> list[dict]:
-    out = []
-    for label in LabelsManager().iter_elements():
-        endless = label.form_factor == FormFactor.ENDLESS
-        out.append({
-            "id": label.identifier,
-            "tape_mm": label.tape_size[0],
-            "length_mm": None if endless else label.tape_size[1],
-            "endless": endless,
-            "two_color": Media.from_label(label.identifier).two_color,
-            # Die-cut labels can be printed with designs from the label editor.
-            "supported": True,
-        })
-    return out
+    # These options also serve PNG printers and the design editor.
+    return [
+        {"id": label_id, "tape_mm": width, "length_mm": length, "endless": length is None,
+         "two_color": two_color, "supported": True}
+        for label_id, (width, length, _, _, _, two_color) in MEDIA_GEOMETRY.items()
+    ]
 
 
 def describe(cfg: dict) -> dict:
@@ -190,19 +180,34 @@ class Driver:
 
 
 class BrotherQLDriver(Driver):
-    @property
-    def backend(self) -> str:
-        conn = self.cfg["connection"]
-        if conn.startswith("tcp://"):
-            return "network"
-        if conn.startswith("usb://"):
-            return "pyusb"
-        return "linux_kernel"
+    def _printer(self) -> prent.Printer:
+        model, connection = self.cfg["model"], self.cfg["connection"]
+        try:
+            printer = prent.Printer(driver=PRENT_DRIVER, model=model, media=self.media.id, connection=connection)
+        except prent.UnknownModelError as e:
+            raise AppError(400, "unknown_model", f"Unknown printer model '{model}'", model=model) from e
+        except prent.UnsupportedModelError as e:
+            raise AppError(400, "unsupported_printer_model", f"Prent does not support printer model '{model}'",
+                           model=model) from e
+        except prent.UnsupportedMediaError as e:
+            raise self._incompatible_media(str(e)) from e
+        except prent.ConfigurationError as e:
+            raise AppError(400, "invalid_connection", str(e), connection=connection) from e
+
+        area = printer.printable_area
+        if (area.width_dots, area.length_dots) != (self.media.width_px, self.media.height_px):
+            raise self._incompatible_media("Prent's raster dimensions differ from the saved design dimensions")
+        return printer
+
+    def _incompatible_media(self, reason: str) -> AppError:
+        model = self.cfg["model"]
+        return AppError(400, "printer_media_incompatible",
+                        f"Label type '{self.media.id}' is incompatible with printer '{model}': {reason}",
+                        media=self.media.id, model=model, reason=reason)
 
     def prepare(self, image):
-        # QL printers refuse labels shorter than a model-specific minimum (150 dots ≈ 12.7 mm
-        # on most, 295 on some): pad short endless labels, keeping the content centred.
-        min_length = ModelsManager()[self.cfg["model"]].min_max_length_dots[0]
+        # Keep Tusj's color preview and center short labels at the SDK's minimum.
+        min_length = self._printer().capabilities.min_length_dots
         if not self.media.endless or image.height >= min_length:
             return image
         padded = Image.new("RGB", (image.width, min_length), "white")
@@ -213,51 +218,65 @@ class BrotherQLDriver(Driver):
         return AppError(502, "printer_unreachable", f"Could not reach printer at {self.cfg['connection']}: {e}",
                         address=self.cfg["connection"].removeprefix("tcp://"), reason=str(e))
 
-    def print(self, image, job_name, copies=1):
-        qlr = BrotherQLRaster(self.cfg["model"])
-        qlr.exception_on_warning = True
-        # One job with a cut after each copy.
-        instructions = convert(qlr=qlr, images=[image] * copies, label=self.media.id, rotate="0", threshold=70,
-                               dither=False, compress=True, cut=True)
-        try:
-            result = send(instructions=instructions, printer_identifier=self.cfg["connection"],
-                          backend_identifier=self.backend, blocking=True)
-        except AppError:
-            raise
-        except Exception as e:  # OSError for network/lp, usb.core errors for pyusb
-            raise self._unreachable(e)
+    def _printer_error(self, error: prent.PrentError, *, may_have_printed: bool = False) -> AppError:
+        errors = ", ".join(c.description for c in error.conditions) if isinstance(error, prent.PrinterError) else ""
+        errors = errors or str(error) or "an error"
+        if may_have_printed:
+            errors += ". Check the printer before retrying"
+        return AppError(502, "printer_error", f"The printer reported: {errors}", errors=errors)
 
-        # The network backend can't read printer state back, so it only ever reports "sent".
-        if result.get("outcome") == "error":
-            errors = (result.get("printer_state") or {}).get("errors") or []
-            raise AppError(502, "printer_error", f"The printer reported: {', '.join(errors) or 'an error'}",
-                           errors=", ".join(errors))
-        return {"status": "printed" if result.get("did_print") else "sent"}
+    def print(self, image, job_name, copies=1):
+        printer = self._printer()
+        try:
+            job = printer.prepare(image, prent.PrintOptions(
+                copies=copies, cut=prent.CutMode.EACH_LABEL, threshold=prent.Threshold.from_luminance(180),
+                feed_margin_dots=self.media.feed_px,
+            ))
+        except prent.PrentError as e:
+            raise AppError(400, "print_preparation_failed", str(e), reason=str(e)) from e
+        try:
+            result = printer.print(job)
+        except prent.PrinterError as e:
+            raise self._printer_error(e, may_have_printed=e.submission.may_have_reached_printer) from e
+        except prent.PrentError as e:
+            if e.submission.may_have_reached_printer:
+                raise self._unknown_outcome(e) from e
+            if isinstance(e, prent.ConfigurationError):
+                raise AppError(400, "invalid_connection", str(e), connection=self.cfg["connection"]) from e
+            raise self._unreachable(e) from e
+
+        if result.outcome == prent.PrintOutcome.FAILED:
+            raise self._printer_error(result.error, may_have_printed=result.may_have_printed)
+        if result.outcome == prent.PrintOutcome.UNKNOWN:
+            raise self._unknown_outcome(result.error)
+        return {"status": result.outcome.value}
+
+    @staticmethod
+    def _unknown_outcome(error: prent.PrentError | None) -> AppError:
+        message = "Print outcome is unknown. Check the printer before retrying."
+        if error is not None:
+            message = f"{message} {error}"
+        return AppError(502, "print_outcome_unknown", message)
 
     def test(self):
-        conn = self.cfg["connection"]
-        if conn.startswith("tcp://"):
-            host, _, port = conn[len("tcp://"):].partition(":")
-            try:
-                with socket.create_connection((host, int(port or NETWORK_PORT)), timeout=3):
-                    return
-            except OSError as e:
-                raise self._unreachable(e)
-        if conn.startswith("file://"):
-            if not Path(conn[len("file://"):]).exists():
-                raise self._unreachable(FileNotFoundError(conn[len("file://"):]))
+        printer = self._printer()
+        connection = self.cfg["connection"]
+        if connection.startswith("file://"):
+            path = Path(connection.removeprefix("file://"))
+            if not path.exists():
+                raise self._unreachable(FileNotFoundError(str(path)))
             return
-        # USB: look the device up by vendor:product id.
         try:
-            import usb.core
+            printer.test_connection()
+        except prent.ConfigurationError as e:
+            raise AppError(400, "invalid_connection", str(e), connection=self.cfg["connection"]) from e
+        except prent.PrentError as e:
+            if connection.startswith("usb://"):
+                from usb.core import NoBackendError
 
-            vendor, product = (int(x, 16) for x in conn[len("usb://"):].split("/")[0].split(":"))
-            if usb.core.find(idVendor=vendor, idProduct=product) is None:
-                raise self._unreachable(LookupError("device not connected"))
-        except AppError:
-            raise
-        except Exception as e:  # e.g. usb.core.NoBackendError when libusb is missing
-            raise AppError(502, "usb_unavailable", f"USB is not available: {e}", reason=str(e))
+                if isinstance(e.__cause__, NoBackendError):
+                    raise AppError(502, "usb_unavailable", f"USB is not available: {e}", reason=str(e)) from e
+            raise self._unreachable(e) from e
 
 
 class FileDriver(Driver):
