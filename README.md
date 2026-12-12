@@ -148,6 +148,7 @@ Printer and plugin settings live in `config.yaml` and can be edited from the app
 |---|---|
 | App | `http://<host>:8080` |
 | API | `http://<host>:8000` — interactive docs at `/docs` |
+| [Optional MCP server](docs/mcp.md) | `http://<host>:8000/mcp` — disabled by default, trusted networks only |
 | Health | `GET /health`, used by the container healthcheck |
 | Mounted into the backend | `config.yaml`, `templates/`, `plugins/` (your own), `designs/`, `prints/`, `data/` |
 

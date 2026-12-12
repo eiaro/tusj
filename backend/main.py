@@ -36,8 +36,17 @@ async def lifespan(app: FastAPI):
     jobs.initialize()
     designs.add_examples()
     registry.load()
-    registry.configure(load_config().get("plugins"))
-    yield
+    config = load_config()
+    registry.configure(config.get("plugins"))
+    mcp = config.get("mcp")
+    if isinstance(mcp, dict) and mcp.get("enabled") is True:
+        from embedded_mcp import serve
+
+        async with serve(app, mcp, load_config=load_config, catalog=label_catalog, registry=registry,
+                         preview=make_preview, submit=do_print, max_copies=MAX_COPIES):
+            yield
+    else:
+        yield
 
 
 app = FastAPI(title="Tusj API", version=__version__, lifespan=lifespan,
@@ -178,6 +187,10 @@ def scan_printers(req: ScanRequest):
 
 @app.get("/label-types")
 def get_label_types():
+    return label_catalog()
+
+
+def label_catalog(*, descriptions=False):
     config = load_config()
     preferences = printers.label_defaults(config)
     out = []
@@ -185,7 +198,7 @@ def get_label_types():
         default = (printers.resolve(config, plugin_id=entry.id, label_type_id=lt_id)
                    if config["printers"] else None)
         preference = preferences.get(lt_id)
-        out.append({
+        item = {
             "id": lt_id,
             "plugin": entry.id,
             "name": lt.name,
@@ -196,7 +209,10 @@ def get_label_types():
             "printer": default["id"] if default else None,
             "preferred_printer": preference if isinstance(preference, str) else None,
             "media_ok": bool(default) and lt.media.accepts(Media.from_label(default["media"])),
-        })
+        }
+        if descriptions:
+            item["description"] = getattr(lt, "description", None) or entry.plugin.description
+        out.append(item)
     return out
 
 
@@ -240,11 +256,16 @@ def render_label(label_type_id: str, values: dict, lang: str, printer_id: str | 
 
 @app.post("/preview/{label_type_id}")
 def preview_label(label_type_id: str, values: dict, lang: str | None = None, printer: str | None = None):
-    _, _, media, image = render_label(label_type_id, values, normalize_language(lang), printer)
+    _, dimensions, png = make_preview(label_type_id, values, normalize_language(lang), printer)
+    headers = {f"X-Label-{k.capitalize()}-Mm": str(v) for k, v in dimensions.items()}
+    return Response(png, media_type="image/png", headers=headers)
+
+
+def make_preview(label_type_id: str, values: dict, lang: str, printer: str | None):
+    _, selected, media, image = render_label(label_type_id, values, lang, printer)
     buf = io.BytesIO()
     image.save(buf, format="PNG")
-    headers = {f"X-Label-{k.capitalize()}-Mm": str(v) for k, v in media.dimensions(image.height).items()}
-    return Response(buf.getvalue(), media_type="image/png", headers=headers)
+    return selected["id"], media.dimensions(image.height), buf.getvalue()
 
 
 def _finish_job(job_id: int, **outcome) -> bool:
