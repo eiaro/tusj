@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import time
 import tomllib
 from urllib.error import HTTPError, URLError
@@ -145,8 +146,9 @@ def pypi_sources(metadata_files, output):
             raise ValueError(f"No verified source archive for wheel-only package {name} {version}")
         archive = output / "pypi" / safe_name(source["filename"])
         request(source["url"], archive, ("sha256", source["digests"]["sha256"]))
-        if name.replace("_", "-").lower() == "pydantic-core":
-            collect_cargo(archive, output / "cargo" / safe_name(version))
+        project = name.replace("_", "-").lower()
+        if project in {"pydantic-core", "prent"}:
+            collect_cargo(archive, output / "cargo" / project / safe_name(version))
 
     build_tools = {tuple(line.split("==", 1)) for line in Path("backend/build-requirements.txt").read_text().splitlines()
                    if line and not line.startswith("#")}
@@ -214,6 +216,36 @@ def mdi_sources(output):
                         raise ValueError(f"Bundled Pictogrammers file differs from @mdi/font {version}: {path}")
 
 
+def archive_aports(recipes, output):
+    revisions = sorted({revision for _, revision, _ in recipes})
+    if not revisions or any(not re.fullmatch(r"[0-9a-f]{40}", rev) for rev in revisions):
+        raise ValueError("Expected exact Alpine package commit IDs")
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as repo:
+        git = ["git", "-C", repo]
+        subprocess.run([*git, "init", "--bare", "--quiet"], check=True)
+        subprocess.run([*git, "fetch", "--quiet", "--no-tags", "--depth=1",
+                        "https://github.com/alpinelinux/aports.git", *revisions], check=True)
+        for name, revision, version in sorted(recipes):
+            safe_name(name)
+            paths = [f"{section}/{name}/APKBUILD" for section in ("main", "community")]
+            matches = subprocess.check_output(
+                [*git, "--literal-pathspecs", "ls-tree", "-r", "--name-only", revision, "--", *paths],
+                text=True,
+            ).splitlines()
+            if len(matches) != 1 or matches[0] not in paths:
+                raise ValueError(f"Expected one exact Alpine build recipe for {name} {revision}")
+            directory = matches[0].removesuffix("/APKBUILD")
+            filename = safe_name(f"{name}-{revision}-{version}")
+            archive = output / f"{filename}.tar.gz"
+            subprocess.run([*git, "--literal-pathspecs", "archive", "--format=tar.gz",
+                            f"--output={archive.resolve()}", revision, "--", directory], check=True)
+            with tarfile.open(archive) as source:
+                if not source.getmember(matches[0]).isfile():
+                    raise ValueError(f"Invalid APKBUILD for {name} {revision}")
+                source.extractall(output / filename, filter="data")
+
+
 def alpine_sources(databases, output):
     packages = {}
     architectures = set()
@@ -228,25 +260,7 @@ def alpine_sources(databases, output):
     write_json(output / "alpine-packages.json", list(packages.values()))
     recipes = {(pkg["o"], pkg["c"], pkg["V"]) for pkg in packages.values() if pkg["o"] != "nginx"}
 
-    def collect(item):
-        name, revision, version = item
-        filename = safe_name(f"{name}-{revision}-{version}")
-        target = output / "alpine" / filename
-        archive = output / "alpine" / f"{filename}.tar.gz"
-        for section in ("main", "community"):
-            try:
-                request(f"https://gitlab.alpinelinux.org/alpine/aports/-/archive/{revision}/aports.tar.gz"
-                        f"?path={section}/{quote(name)}", archive)
-                with tarfile.open(archive) as source:
-                    if any(member.name.endswith(f"/{name}/APKBUILD") for member in source):
-                        source.extractall(target, filter="data")
-                        return
-            except HTTPError as error:
-                if error.code != 404:
-                    raise
-        raise ValueError(f"No exact Alpine build recipe for {name} {revision}")
-
-    parallel(collect, recipes)
+    archive_aports(recipes, output / "alpine")
     for arch in sorted(architectures):
         if arch not in ("amd64", "arm64"):
             raise ValueError(f"Unexpected Alpine inventory platform: {arch}")
