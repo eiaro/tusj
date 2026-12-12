@@ -17,7 +17,7 @@ Have an idea or need something here sooner? Open an issue.
 | **Plugins** | Python plugins add label types without changing the app: fields (incl. search-as-you-type), settings with secrets, own translations. Broken plugins are isolated. See [docs/plugins.md](docs/plugins.md). |
 | **InvenTree** | Part, stock location and stock item labels. The bundled stock item design is editable and shows the part name, IPN, stock item ID and quantity. QR codes use the instance's own barcode format (`/api/barcode/generate/`, JSON fallback on older versions). |
 | **Quick label** | Free text with an optional QR code, emoji or Material Design icon; also the example plugin. |
-| **Several printers** | Brother QL over the network, a "save as image" printer, label size per printer, defaults per label type and plugin, printer choice when printing, a queue per printer. |
+| **Several printers** | Brother QL via [Prent](docs/brother-printers.md) over TCP, USB or a Linux printer device, a "save as image" printer, label size per printer, defaults per label type and plugin, printer choice when printing, a queue per printer. |
 | **Everyday use** | Copies (one job, cut between), persistent recent prints with *print again*, printer status in Settings, network search for printers. |
 | **Running it** | Podman/Docker containers with a healthcheck; `config.yaml` kept out of git; backend test suite (pytest). |
 | **Easy install** | One `curl` command installs to `/srv/tusj` from multi-architecture images (amd64/arm64) published by GitHub Actions. |

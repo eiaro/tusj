@@ -119,7 +119,7 @@ Plugins are switched on and off, and configured, under **Settings → Plugins**.
 
 Set up printers under **Settings → Printers**. Each printer knows which tape is loaded, and the preview is drawn for the printer you print to.
 
-- **Brother QL** over the network (`tcp://host`), USB (`usb://0x04f9:0x209d`) or a Linux device (`file:///dev/usb/lp0`).
+- **Brother QL** over the network (`tcp://host`), USB (`usb://0x04f9:0x209d`) or a Linux device (`file:///dev/usb/lp0`). See [Brother printer compatibility](docs/brother-printers.md) for supported configurations and print outcomes.
 - **Save as image** writes each label as a PNG to `prints/<printer id>/` instead of printing — handy for trying out a plugin without using labels.
 
 Under **Settings → Printers → Default printers by label**, choose a printer for any label type, including published editor designs. For example, set InvenTree parts to a 29 mm printer and stock locations to a 62 mm printer. Choose **Use plugin or system default** to clear a label's preference.
@@ -163,7 +163,7 @@ Tusj ships in English and Norwegian Bokmål; the language follows the browser an
 
 | | |
 |---|---|
-| Backend | Python, FastAPI, Pillow, [brother_ql_next](https://github.com/LunarEclipse363/brother_ql_next) — `backend/` |
+| Backend | Python, FastAPI, Pillow, [Prent](https://github.com/eiaro/prent) — `backend/` |
 | Frontend | Svelte 5 + Vite — `frontend/` |
 | Containers | `backend/Containerfile`, `frontend/Containerfile` (nginx), `compose.yaml` |
 
@@ -197,8 +197,8 @@ What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadma
 
 ## License
 
-Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses [brother-ql-next](https://pypi.org/project/brother-ql-next/0.12.0/), which is licensed under GPL-3.0-only.
+Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses MIT-licensed [Prent 0.2.1](https://pypi.org/project/prent/0.2.1/).
 
-The combined backend application is distributed under GPLv3. Instructions for downloading the exact sources for a container build are in [Container distribution and source](docs/distribution.md). See also [Third-party notices](THIRD_PARTY_NOTICES.md).
+Instructions for downloading the exact sources for a container build are in [Container distribution and source](docs/distribution.md). See also [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 If Tusj is useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/eiaro).

@@ -1,6 +1,6 @@
 # Container distribution and source
 
-Tusj's own code remains available under the MIT license. The backend combines Tusj with an imported GPL-3.0-only printer library and is distributed as a combined application under GPLv3. The separate frontend remains MIT for its own code. The bundled operating-system programs, libraries, fonts, and other assets keep their own terms and notices. See [Third-party notices](../THIRD_PARTY_NOTICES.md).
+Tusj's frontend and backend code are MIT-licensed. The backend uses the MIT-licensed Prent printer SDK. The bundled operating-system programs, libraries, fonts, and other assets keep their own terms and notices. See [Third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Obtain the exact sources
 
@@ -22,7 +22,7 @@ Use the same process for the frontend or substitute `podman`. The source image i
 
 ## What the source offer contains
 
-The archive of the exact Tusj revision includes application and plugin code, build and installation scripts, Compose and CI recipes, assets, and license notices. The package inventories are taken from the built images, and the per-platform OCI manifest and config identify the exact outputs. The source collector retains matching PyPI source distributions, resolved Rust crates, npm package tarballs, Debian source packages with their Debian patches, Alpine recipes with fetched and verified distfiles, and the Python and NGINX build inputs. The pure-Python `typish` 1.9.3 wheel supplies the exact modifiable files because the upstream tag differs. The source image includes both the checked wheel and the upstream packaging recipe and license. Platform-specific npm build tool binaries remain in the lock inventory and are retrieved by `npm ci` when rebuilding. The source image stores the retained files alongside hashes and notices.
+The archive of the exact Tusj revision includes application and plugin code, build and installation scripts, Compose and CI recipes, assets, and license notices. The package inventories are taken from the built images, and the per-platform OCI manifest and config identify the exact outputs. The source collector retains matching PyPI source distributions, resolved Rust crates, npm package tarballs, Debian source packages with their Debian patches, Alpine recipes with fetched and verified distfiles, and the Python and NGINX build inputs. Platform-specific npm build tool binaries remain in the lock inventory and are retrieved by `npm ci` when rebuilding. The source image stores the retained files alongside hashes and notices.
 
 This implements the network distribution approach in GPLv3 §6(d). The combined backend is offered under GPLv3 as required by §5. Collection includes the preferred source for modification and the related build and installation scripts described in §1. Separate base-image packages with their own source obligations are included even when they are independently distributed system components. The project retains the source image while its corresponding application image is available. Never overwrite or prune a `source-<run>-<attempt>` tag as part of image cleanup. Retain an operator-controlled backup of the source images if changing registry retention or migrating packages.
 

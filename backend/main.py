@@ -265,7 +265,8 @@ def do_print(label_type_id: str, values: dict, lang: str, printer: str | None, c
     try:
         result = printers.print_image(printer_cfg, image, job_name=label_type_id, copies=copies)
     except AppError as e:
-        if not _finish_job(job_id, error=e.to_detail()):
+        status = "interrupted" if e.code == "print_outcome_unknown" else None
+        if not _finish_job(job_id, status=status, error=e.to_detail()):
             e.params["history_saved"] = False
         raise
     except Exception as exc:

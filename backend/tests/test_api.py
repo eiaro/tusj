@@ -65,10 +65,10 @@ def test_print_sends_raster_to_configured_printer(client, sent_jobs):
     r = client.post(f"/print/{JAR}?lang=nb", json={"name": "Spisskummen"})
     assert r.json() == {"status": "sent", "printer": "default", "label_type": "Krydderglass", "copies": 1, "job": 1}
     assert len(sent_jobs) == 1
-    job = sent_jobs[0]
-    assert job["printer_identifier"] == "tcp://192.168.1.100"
-    assert job["backend_identifier"] == "network"
-    assert len(job["instructions"]) > 1000
+    config, job = sent_jobs[0]
+    assert config.connection == "tcp://192.168.1.100:9100"
+    assert config.driver == "brother_ql_raster"
+    assert len(job.payload) > 1000
 
 
 def test_print_to_unreachable_printer(client, config_file):
