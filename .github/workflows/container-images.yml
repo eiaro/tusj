@@ -113,7 +113,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           outputs: type=oci,dest=${{ runner.temp }}/candidate.oci.tar
           provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
+          # Keep one OCI index reference for Skopeo. publish.sh applies all public tags.
+          tags: tusj-${{ matrix.name }}:candidate
           labels: |
             ${{ steps.meta.outputs.labels }}
             org.opencontainers.image.revision=${{ github.sha }}
