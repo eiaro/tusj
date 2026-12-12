@@ -309,6 +309,7 @@ def test_submission_preserves_connection(connection, sent_jobs):
     assert driver.print(Image.new("RGB", (696, 150), "white"), "test") == {"status": "sent"}
     (config, _), = sent_jobs
     assert config.connection == connection
+    assert config.detach_usb_kernel_driver == connection.startswith("usb://")
 
 
 @pytest.mark.parametrize("media, size", [("62", (696, 150)), ("62x29", (696, 271))])

@@ -214,8 +214,10 @@ class BrotherQLDriver(Driver):
         if connection.startswith("tcp://") and ":" not in connection[6:]:
             connection += f":{NETWORK_PORT}"
         try:
+            # Direct USB needs to claim the printer interface even when Linux
+            # has automatically bound usblp. Device-file queues keep usblp.
             return prent.Printer(driver=PRENT_DRIVER, model=model, media=_stock(self.media.id),
-                                 connection=connection)
+                                 connection=connection, detach_usb_kernel_driver=connection.startswith("usb://"))
         except prent.UnsupportedModelError as e:
             raise AppError(400, "unknown_model", f"Unknown printer model '{model}'", model=model) from e
         except prent.UnsupportedMediaError as e:
