@@ -22,6 +22,7 @@ RUN pip install --no-cache-dir -r build-requirements.txt \
     && dpkg-query -W > /wheel-build-packages.tsv
 
 FROM runtime
+LABEL org.opencontainers.image.licenses="MIT"
 COPY backend/requirements.txt .
 COPY --from=wheels /wheel-build-packages.tsv /usr/share/licenses/tusj/
 RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \

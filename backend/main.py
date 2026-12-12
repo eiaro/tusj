@@ -40,7 +40,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Tusj API", version=__version__, lifespan=lifespan)
+app = FastAPI(title="Tusj API", version=__version__, lifespan=lifespan,
+              license_info={"name": "MIT", "identifier": "MIT"})
 
 app.add_middleware(
     CORSMiddleware,

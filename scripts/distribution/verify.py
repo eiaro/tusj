@@ -30,12 +30,14 @@ def verify(archive, inventory, revision, source_ref):
             manifest = blob(descriptor["digest"])
             config_digest = manifest["config"]["digest"]
             config = blob(config_digest)
+            arch = config["architecture"]
             labels = config["config"]["Labels"]
+            if labels.get("org.opencontainers.image.licenses") != "MIT":
+                raise ValueError(f"Expected MIT application license on {arch}")
             if labels.get("org.opencontainers.image.revision") != revision:
                 raise ValueError(f"Image does not point to revision {revision}")
             if labels.get("io.github.eiaro.tusj.corresponding-source") != source_ref:
                 raise ValueError(f"Image does not point to source {source_ref}")
-            arch = config["architecture"]
             if descriptor["platform"]["architecture"] != arch or config["os"] != "linux":
                 raise ValueError("OCI descriptor does not match the image config platform")
             directory = inventory / arch

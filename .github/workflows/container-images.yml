@@ -95,6 +95,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/eiaro/tusj-${{ matrix.name }}
+          labels: |
+            org.opencontainers.image.licenses=MIT
           flavor: |
             latest=false
           tags: |

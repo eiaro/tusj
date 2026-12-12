@@ -12,7 +12,8 @@ import tarfile
 import pytest
 
 
-def test_oci_source_metadata_matches_inventoried_images(tmp_path):
+@pytest.mark.parametrize("license_id", ["MIT", "", "GPL-3.0-only"])
+def test_oci_source_metadata_matches_inventoried_images(tmp_path, license_id):
     module = Path(__file__).resolve().parents[2] / "scripts/distribution/verify.py"
     spec = importlib.util.spec_from_file_location("verify_distribution", module)
     verify = importlib.util.module_from_spec(spec)
@@ -38,6 +39,8 @@ def test_oci_source_metadata_matches_inventoried_images(tmp_path):
                 "org.opencontainers.image.revision": revision,
                 "io.github.eiaro.tusj.corresponding-source": source,
             }
+            if license_id:
+                labels["org.opencontainers.image.licenses"] = license_id
             layer = f"sha256:{arch}"
             config = add_json({
                 "architecture": arch, "os": "linux", "config": {"Labels": labels},
@@ -54,6 +57,10 @@ def test_oci_source_metadata_matches_inventoried_images(tmp_path):
             })
         add_json({"manifests": manifests}, "index.json")
 
+    if license_id != "MIT":
+        with pytest.raises(ValueError, match="MIT application license"):
+            verify.verify(archive, inventory, revision, source)
+        return
     verify.verify(archive, inventory, revision, source)
     assert all((inventory / arch / "manifest.json").exists() for arch in ("amd64", "arm64"))
     with pytest.raises(ValueError, match="does not point to source"):

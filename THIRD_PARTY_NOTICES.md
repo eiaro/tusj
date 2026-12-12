@@ -1,6 +1,6 @@
 # Third-party notices
 
-Tusj's own source code is MIT-licensed (see [LICENSE](LICENSE)). Bundled third-party materials retain their upstream terms and notices.
+Tusj's frontend and backend source code is [MIT-licensed](LICENSE). The MIT image label describes Tusj's application code. Bundled third-party materials retain their upstream terms, notices and applicable source obligations. See [historical distributions](docs/distribution.md#historical-distributions) for the additional GPLv3 offer limited to earlier combined backends containing `brother-ql-next`.
 
 | Component | License and notice location |
 | --- | --- |
