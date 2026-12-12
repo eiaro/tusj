@@ -29,23 +29,30 @@ Have an idea or need something here sooner? Open an issue.
 
 ## 🔜 Next
 
-### Label editor
+### [v0.5.0 — Integration and security](https://github.com/eiaro/tusj/milestone/3)
 
-The editor is new: it works on a desktop browser, and designs made in it are the easiest way to make your own labels.
-
-- [ ] Barcodes (Code 128, EAN) and images (logos) as elements.
-- [ ] Editing on a phone or tablet. Printing designs already works there.
-- [ ] Turn the YAML templates (premade food, spice jar) into editor designs, so there is one way to make labels.
-- [ ] API token, so other systems can print designs without opening Tusj to everyone on the network.
-
-### USB printers
-
-- [ ] Verify on hardware when USB printing reports *printed* and how it reports errors such as an empty roll or wrong tape.
-- [ ] Search for USB printers in Settings, not only in the installer.
+- [ ] [#1](https://github.com/eiaro/tusj/issues/1) Add an embedded [MCP server](docs/mcp.md) for label discovery, lookup, preview and printing.
+- [ ] [#7](https://github.com/eiaro/tusj/issues/7) Add API token authentication.
 
 ---
 
 ## 🕐 Later
+
+### [v0.6.0 — Unified label editor](https://github.com/eiaro/tusj/milestone/2)
+
+- [ ] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
+- [ ] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
+
+### Editor backlog
+
+- [ ] Images (logos) as elements.
+- [ ] Editing on a phone or tablet. Printing designs already works there.
+
+### USB printers
+
+- [ ] [#17](https://github.com/eiaro/tusj/issues/17) Simplify upgrades while preserving USB printer device mappings.
+- [ ] Verify on hardware when USB printing reports *printed* and how it reports errors such as an empty roll or wrong tape.
+- [ ] Search for USB printers in Settings, not only in the installer.
 
 ### Layout helpers for plugins
 

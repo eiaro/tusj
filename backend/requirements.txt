@@ -1,5 +1,6 @@
 fastapi==0.115.0
-uvicorn==0.30.6
+uvicorn==0.34.3
+mcp==1.30.0
 pyyaml==6.0.2
 prent[image]==0.2.1
 Pillow==10.4.0

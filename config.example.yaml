@@ -2,6 +2,11 @@
 # printer addresses and plugin settings such as API tokens.
 # Most of this can be edited from the app under Settings.
 
+# Optional, unauthenticated MCP on trusted networks only. See docs/mcp.md.
+mcp:
+  enabled: false
+  # allowed_hosts: ["tusj.local:8000", "192.168.1.42:8000"]
+
 printers:
   - id: kitchen
     name: Kitchen
