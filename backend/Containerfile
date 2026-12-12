@@ -3,7 +3,7 @@ FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji libusb-1.0-0 \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji \
         libfreetype6 libjpeg62-turbo liblcms2-2 libopenjp2-7 libtiff6 libwebp7 libwebpdemux2 libwebpmux3 \
         libxcb1 libyaml-0-2 zlib1g \
     && rm -rf /var/lib/apt/lists/*
@@ -32,7 +32,7 @@ COPY backend/ .
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/tusj/
 COPY licenses/ /usr/share/licenses/tusj/
 RUN mkdir -p /usr/share/licenses/tusj/Prent /usr/share/licenses/tusj/Pictogrammers \
-    && cp /usr/local/lib/python3.12/site-packages/prent-0.1.0.dist-info/licenses/LICENSE \
+    && cp /usr/local/lib/python3.12/site-packages/prent-0.2.1.dist-info/licenses/LICENSE \
         /usr/share/licenses/tusj/Prent/LICENSE \
     && cp assets/mdi/LICENSE /usr/share/licenses/tusj/Pictogrammers/LICENSE
 

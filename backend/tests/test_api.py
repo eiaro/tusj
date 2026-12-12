@@ -66,7 +66,7 @@ def test_print_sends_raster_to_configured_printer(client, sent_jobs):
     assert r.json() == {"status": "sent", "printer": "default", "label_type": "Krydderglass", "copies": 1, "job": 1}
     assert len(sent_jobs) == 1
     config, job = sent_jobs[0]
-    assert config.connection == "tcp://192.168.1.100"
+    assert config.connection == "tcp://192.168.1.100:9100"
     assert config.driver == "brother_ql_raster"
     assert len(job.payload) > 1000
 

@@ -4,7 +4,7 @@ Tusj's own source code is MIT-licensed (see [LICENSE](LICENSE)). Bundled third-p
 
 | Component | License and notice location |
 | --- | --- |
-| [Prent 0.1.0](https://pypi.org/project/prent/0.1.0/) | MIT. The backend carries the upstream license under `/usr/share/licenses/tusj/Prent/LICENSE`. The installed distribution retains its metadata and license. |
+| [Prent 0.2.1](https://pypi.org/project/prent/0.2.1/) | MIT. The backend carries the upstream license under `/usr/share/licenses/tusj/Prent/LICENSE`. The installed distribution retains its metadata and license. |
 | [Material Design Icons](https://pictogrammers.com/library/mdi/) | Apache-2.0 for the webfont, verified against `@mdi/font` 7.4.47. Keep the [bundled Pictogrammers notice](backend/assets/mdi/LICENSE) and [full Apache license](licenses/Apache-2.0.txt) with it. The original notice describes terms for other Pictogrammers files as well. |
 | DejaVu and Noto Color Emoji fonts | Debian `fonts-dejavu-core` and `fonts-noto-color-emoji`. See their `/usr/share/doc/<package>/copyright` files for the upstream and Debian notices. |
 | CPython and backend Python packages | PSF terms for CPython, and per-package terms for the libraries. See installed Python distribution notices, and the exact package metadata and original source archives in the source image. Pillow and PyYAML are built at their existing pinned versions against Debian libraries, with the build-time package list recorded in `/usr/share/licenses/tusj/wheel-build-packages.tsv`. |

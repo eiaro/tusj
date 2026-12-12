@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
 from threading import Barrier
+from types import SimpleNamespace
 
 import prent
 import pytest
@@ -51,9 +52,9 @@ def test_job_log(client, sent_jobs, monkeypatch):
     client.post("/print/quick_label.text?copies=2", json={"title": "Batteries"})
 
     def refuse(printer, job):
-        raise prent.TransportConnectionError("refused", submission=prent.SubmissionState.NOT_STARTED)
+        raise prent.TransportError("refused")
 
-    monkeypatch.setattr(prent.Printer, "print", refuse)
+    monkeypatch.setattr(prent.Printer, "submit", refuse)
     assert client.post("/print/quick_label.text", json={"title": "Fails"}).status_code == 502
 
     # Input errors are not print jobs
@@ -174,8 +175,7 @@ def test_restart_marks_unfinished_jobs_interrupted_without_replay(config_file, j
 
 
 def test_verified_physical_status_survives_restart(config_file, monkeypatch):
-    monkeypatch.setattr(prent.Printer, "print", lambda printer, job: prent.PrintResult(
-        prent.PrintOutcome.PRINTED, prent.SubmissionState.COMPLETED))
+    monkeypatch.setattr(prent.Printer, "submit", lambda printer, job: SimpleNamespace(outcome=prent.PrintOutcome.PRINTED))
     with TestClient(main.app) as client:
         response = client.post("/print/quick_label.text", json={"title": "Verified"})
         assert response.json()["status"] == "printed"
@@ -188,9 +188,9 @@ def test_reprint_still_validates_removed_label_and_printer_availability(config_f
         job = client.post("/print/quick_label.text", json={"title": "Before restart"}).json()["job"]
     with TestClient(main.app) as client:
         def unavailable(printer, job):
-            raise prent.TransportConnectionError("offline", submission=prent.SubmissionState.NOT_STARTED)
+            raise prent.TransportError("offline")
 
-        monkeypatch.setattr(prent.Printer, "print", unavailable)
+        monkeypatch.setattr(prent.Printer, "submit", unavailable)
         assert client.post(f"/jobs/{job}/reprint").json()["detail"]["code"] == "printer_unreachable"
         client.put("/plugins/quick_label", json={"enabled": False})
         response = client.post(f"/jobs/{job}/reprint")
@@ -225,9 +225,9 @@ def test_history_failure_after_submission_reports_outcome_without_retry(
     if driver_error:
         def fail(printer, job):
             sent_jobs.append((printer.config, job))
-            raise prent.TransportConnectionError("offline", submission=prent.SubmissionState.NOT_STARTED)
+            raise prent.TransportError("offline")
 
-        monkeypatch.setattr(prent.Printer, "print", fail)
+        monkeypatch.setattr(prent.Printer, "submit", fail)
 
     with TestClient(main.app) as client:
         with sqlite3.connect(jobs_db) as conn:

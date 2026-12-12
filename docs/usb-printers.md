@@ -11,7 +11,7 @@ Then add the printer in Tusj with the connection the installer printed, for exam
 
 ## What `--usb` does
 
-1. **Scans** `/sys/bus/usb/devices` (falling back to `lsusb`) for Brother (`04f9`) devices whose name is a `QL-…` model and, from sysfs, that expose a USB *printer* interface — the same test `brother_ql`'s PyUSB backend uses. P-touch printers, other vendors and a QL stuck in Editor Lite mode are ignored (the last one is reported).
+1. **Scans** `/sys/bus/usb/devices` (falling back to `lsusb`) for Brother (`04f9`) devices whose name is a `QL-…` model and, from sysfs, that expose a USB *printer* interface. P-touch printers, other vendors and a QL stuck in Editor Lite mode are ignored (the last one is reported).
 2. **Writes `compose.usb.yaml`** in the install directory, mapping each printer's node, e.g. `/dev/bus/usb/001/005`, to the *same path* in the backend container. `compose.yaml` is untouched. The file is rewritten from scratch on every run and deleted when no printer is found, so old paths never linger. The installer then runs Compose with `-f compose.yaml -f compose.usb.yaml` for `pull` and `up -d`. A later plain `install.sh` (without `--usb`) keeps using an existing `compose.usb.yaml`.
 3. **Sets permissions** (see below).
 4. **Installs a small boot unit** (see "Reboots").
@@ -20,7 +20,7 @@ No `privileged: true`, no container socket, no other USB devices.
 
 ### Why the same path
 
-libusb (used by PyUSB) enumerates devices through `/sys/bus/usb/devices`, which is visible in the container, and then opens `/dev/bus/usb/<bus>/<device>` using the numbers from sysfs. So the container needs the node at the identical path; a udev symlink or a renamed node would not be found.
+Prent enumerates devices through `/sys/bus/usb/devices`, which is visible in the container, and then opens `/dev/bus/usb/<bus>/<device>` using the numbers from sysfs. So the container needs the node at the identical path; a udev symlink or a renamed node would not be found.
 
 ## Permissions
 

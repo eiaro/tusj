@@ -128,9 +128,9 @@ def pypi_sources(metadata_files, output):
             package.get("License-Expression") or package.get("License") or
             [item for item in package.get_all("Classifier", []) if item.startswith("License ::")]
         )
-    if ("prent", "0.1.0") not in packages:
-        raise ValueError("Expected installed Prent 0.1.0 in Python inventory")
-    if any(re.sub(r"[-_.]+", "-", name).lower() == "brother-ql-next" for name, _ in packages):
+    if ("prent", "0.2.1") not in packages:
+        raise ValueError("Expected installed Prent 0.2.1 in Python inventory")
+    if any(re.sub(r"[-_.]+", "-", name).lower() in {"brother-ql-next", "pyusb"} for name, _ in packages):
         raise ValueError("Unexpected legacy Brother library in Python inventory")
     write_json(output / "python-packages.json", [
         dict(name=name, version=version, license=license_text)

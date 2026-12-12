@@ -36,8 +36,9 @@ if [[ $service == backend ]]; then
     find "$out/debian-doc" -type f ! -name copyright -delete
     docker cp "$container:/usr/share/common-licenses" "$out/debian-common-licenses"
     cmp backend/assets/mdi/LICENSE "$out/tusj-notices/Pictogrammers/LICENSE"
-    cmp "$out/python/prent-0.1.0.dist-info/LICENSE" "$out/tusj-notices/Prent/LICENSE"
-    if compgen -G "$out/python/brother_ql_next-*.dist-info" >/dev/null; then
+    cmp "$out/python/prent-0.2.1.dist-info/LICENSE" "$out/tusj-notices/Prent/LICENSE"
+    if compgen -G "$out/python/brother_ql_next-*.dist-info" >/dev/null ||
+       compgen -G "$out/python/pyusb-*.dist-info" >/dev/null; then
         printf 'Unexpected legacy Brother library in the backend image\n' >&2
         exit 1
     fi

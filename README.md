@@ -197,7 +197,7 @@ What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadma
 
 ## License
 
-Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses MIT-licensed [Prent 0.1.0](https://pypi.org/project/prent/0.1.0/).
+Tusj's own code is licensed under the [MIT License](LICENSE), copyright © 2026 Ronny Eia. Third-party assets and dependencies retain their own licenses. The bundled Material Design Icons assets include their [Pictogrammers license notice](backend/assets/mdi/LICENSE). The backend uses MIT-licensed [Prent 0.2.1](https://pypi.org/project/prent/0.2.1/).
 
 Instructions for downloading the exact sources for a container build are in [Container distribution and source](docs/distribution.md). See also [Third-party notices](THIRD_PARTY_NOTICES.md).
 

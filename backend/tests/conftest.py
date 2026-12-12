@@ -1,5 +1,6 @@
 import socket
 import threading
+from types import SimpleNamespace
 
 import prent
 import pytest
@@ -38,11 +39,19 @@ def sent_jobs(monkeypatch):
     """Capture print jobs instead of sending them to a printer."""
     jobs = []
 
+    original = prent.Printer.__init__
+
+    def capture(printer, **kwargs):
+        original(printer, **kwargs)
+        printer.config = SimpleNamespace(**kwargs)
+
+    monkeypatch.setattr(prent.Printer, "__init__", capture)
+
     def fake_submit(printer, job):
         jobs.append((printer.config, job))
-        return prent.PrintResult(prent.PrintOutcome.SENT, prent.SubmissionState.COMPLETED)
+        return SimpleNamespace(outcome=prent.PrintOutcome.SENT)
 
-    monkeypatch.setattr(prent.Printer, "print", fake_submit)
+    monkeypatch.setattr(prent.Printer, "submit", fake_submit)
     return jobs
 
 
