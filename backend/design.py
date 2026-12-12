@@ -5,7 +5,7 @@ A design is stored as designs/<id>.json:
     {
       "name": {"en": "Part", "nb": "Del"},
       "icon": "🔩",
-      "media": "62",               # brother_ql label id the design is made for
+      "media": "62",               # Tusj media ID the design is made for
       "length_mm": 29,             # label length on endless tape (die-cut labels have their own)
       "orientation": "portrait",   # or "landscape": drawn sideways, e.g. text along narrow tape
       "source": "inventree.part",  # optional data source (plugin id . source id)

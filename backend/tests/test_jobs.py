@@ -2,7 +2,9 @@
 from concurrent.futures import ThreadPoolExecutor
 import sqlite3
 from threading import Barrier
+from types import SimpleNamespace
 
+import prent
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -18,19 +20,16 @@ JOB = dict(label_type="quick_label.text", label_name="Quick label", values={"tit
            lang="en", printer="default", copies=1)
 
 
-def test_copies_go_in_one_job_with_a_cut_each(client, sent_jobs, monkeypatch):
-    converted = []
-    real_convert = printers.convert
-
-    def spy(**kwargs):
-        converted.append(kwargs)
-        return real_convert(**kwargs)
-
-    monkeypatch.setattr(printers, "convert", spy)
+def test_copies_go_in_one_job_with_a_cut_each(client, sent_jobs):
     three = client.post("/print/quick_label.text?copies=3", json={"title": "x"})
     assert three.json()["copies"] == 3
-    assert len(sent_jobs) == 1
-    assert len(converted[0]["images"]) == 3 and converted[0]["cut"] is True
+    (_, job), = sent_jobs
+    assert job.options.copies == 3
+    assert job.options.cut == prent.CutMode.EACH_LABEL
+    # Brother raster command reference: auto-cut enabled, every one page.
+    assert b"\x1b\x69\x4d\x40" in job.payload
+    assert b"\x1b\x69\x41\x01" in job.payload
+    assert job.payload.endswith(b"\x1a")
 
 
 @pytest.mark.parametrize("copies", [0, -1, 51])
@@ -52,10 +51,10 @@ def test_job_log(client, sent_jobs, monkeypatch):
     client.post("/print/templates.spice_jar?lang=nb", json={"name": "Spisskummen"})
     client.post("/print/quick_label.text?copies=2", json={"title": "Batteries"})
 
-    def refuse(**kwargs):
-        raise ConnectionRefusedError("refused")
+    def refuse(printer, job):
+        raise prent.TransportError("refused")
 
-    monkeypatch.setattr(printers, "send", refuse)
+    monkeypatch.setattr(prent.Printer, "submit", refuse)
     assert client.post("/print/quick_label.text", json={"title": "Fails"}).status_code == 502
 
     # Input errors are not print jobs
@@ -91,7 +90,7 @@ def test_reprint(client, sent_jobs):
     job = client.post("/print/quick_label.text?copies=2", json={"title": "Again"}).json()["job"]
     r = client.post(f"/jobs/{job}/reprint")
     assert r.status_code == 200 and r.json()["copies"] == 2 and r.json()["job"] == job + 1
-    assert len(sent_jobs) == 2 and sent_jobs[0]["instructions"] == sent_jobs[1]["instructions"]
+    assert len(sent_jobs) == 2 and sent_jobs[0][1].payload == sent_jobs[1][1].payload
 
     r = client.post("/jobs/999/reprint")
     assert (r.status_code, r.json()["detail"]["code"]) == (404, "job_not_found")
@@ -176,7 +175,7 @@ def test_restart_marks_unfinished_jobs_interrupted_without_replay(config_file, j
 
 
 def test_verified_physical_status_survives_restart(config_file, monkeypatch):
-    monkeypatch.setattr(printers, "send", lambda **kwargs: {"outcome": "printed", "did_print": True})
+    monkeypatch.setattr(prent.Printer, "submit", lambda printer, job: SimpleNamespace(outcome=prent.PrintOutcome.PRINTED))
     with TestClient(main.app) as client:
         response = client.post("/print/quick_label.text", json={"title": "Verified"})
         assert response.json()["status"] == "printed"
@@ -188,10 +187,10 @@ def test_reprint_still_validates_removed_label_and_printer_availability(config_f
     with TestClient(main.app) as client:
         job = client.post("/print/quick_label.text", json={"title": "Before restart"}).json()["job"]
     with TestClient(main.app) as client:
-        def unavailable(**kwargs):
-            raise ConnectionRefusedError("offline")
+        def unavailable(printer, job):
+            raise prent.TransportError("offline")
 
-        monkeypatch.setattr(printers, "send", unavailable)
+        monkeypatch.setattr(prent.Printer, "submit", unavailable)
         assert client.post(f"/jobs/{job}/reprint").json()["detail"]["code"] == "printer_unreachable"
         client.put("/plugins/quick_label", json={"enabled": False})
         response = client.post(f"/jobs/{job}/reprint")
@@ -224,11 +223,11 @@ def test_history_failure_after_submission_reports_outcome_without_retry(
     config_file, jobs_db, sent_jobs, monkeypatch, driver_error,
 ):
     if driver_error:
-        def fail(**kwargs):
-            sent_jobs.append(kwargs)
-            raise ConnectionRefusedError("offline")
+        def fail(printer, job):
+            sent_jobs.append((printer.config, job))
+            raise prent.TransportError("offline")
 
-        monkeypatch.setattr(printers, "send", fail)
+        monkeypatch.setattr(prent.Printer, "submit", fail)
 
     with TestClient(main.app) as client:
         with sqlite3.connect(jobs_db) as conn:

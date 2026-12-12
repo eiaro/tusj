@@ -28,7 +28,7 @@
   let busy = $state(false)
   let status = $state(null)
 
-  const mediaChoices = $derived(options.media.filter((m) => m.supported || m.id === media))
+  const mediaChoices = $derived(options.media.filter((m) => driver === 'file' || m.supported || m.id === media))
 
   function mediaLabel(m) {
     const kind = m.endless ? t('printers.mediaEndless') : t('printers.mediaDieCut', { length: m.length_mm })
@@ -195,7 +195,7 @@
   <div class="field">
     <label for="printer-media">{t('printers.media')}</label>
     <select id="printer-media" bind:value={media}>
-      {#each mediaChoices as m (m.id)}<option value={m.id}>{mediaLabel(m)}</option>{/each}
+      {#each mediaChoices as m (m.id)}<option value={m.id} disabled={driver === 'brother_ql' && !m.supported}>{mediaLabel(m)}</option>{/each}
     </select>
   </div>
 

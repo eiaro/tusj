@@ -1,14 +1,40 @@
-FROM docker.io/library/python:3.12-slim
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji libusb-1.0-0 \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core fonts-noto-color-emoji \
+        libfreetype6 libjpeg62-turbo liblcms2-2 libopenjp2-7 libtiff6 libwebp7 libwebpdemux2 libwebpmux3 \
+        libxcb1 libyaml-0-2 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+FROM runtime AS wheels
+# Use the same Python versions with Debian's auditable codec and YAML libraries.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential pkg-config \
+        libfreetype-dev libjpeg62-turbo-dev liblcms2-dev libopenjp2-7-dev libtiff-dev libwebp-dev \
+        libxcb1-dev libyaml-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY backend/requirements.txt backend/build-requirements.txt ./
+RUN pip install --no-cache-dir -r build-requirements.txt \
+    && CFLAGS="-I/usr/include/$(gcc -print-multiarch)" LDFLAGS="-L/usr/lib/$(gcc -print-multiarch)" \
+        pip wheel --no-cache-dir --no-build-isolation --no-binary Pillow,PyYAML --wheel-dir /wheels -r requirements.txt \
+    && dpkg-query -W > /wheel-build-packages.tsv
 
-COPY . .
+FROM runtime
+LABEL org.opencontainers.image.licenses="MIT"
+COPY backend/requirements.txt .
+COPY --from=wheels /wheel-build-packages.tsv /usr/share/licenses/tusj/
+RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
+    pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt \
+    && python -c 'from PIL import features; import yaml; missing = [feature for feature in ("jpg", "jpg_2000", "zlib", "freetype2", "littlecms2", "webp", "libtiff", "xcb") if not features.check(feature)]; assert not missing, missing; assert yaml.__with_libyaml__'
+
+COPY backend/ .
+COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/tusj/
+COPY licenses/ /usr/share/licenses/tusj/
+RUN mkdir -p /usr/share/licenses/tusj/Prent /usr/share/licenses/tusj/Pictogrammers \
+    && cp /usr/local/lib/python3.12/site-packages/prent-0.2.1.dist-info/licenses/LICENSE \
+        /usr/share/licenses/tusj/Prent/LICENSE \
+    && cp assets/mdi/LICENSE /usr/share/licenses/tusj/Pictogrammers/LICENSE
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
