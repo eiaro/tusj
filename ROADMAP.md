@@ -31,8 +31,8 @@ Have an idea or need something here sooner? Open an issue.
 
 ### [v0.5.0 — Integration and security](https://github.com/eiaro/tusj/milestone/3)
 
-- [ ] [#1](https://github.com/eiaro/tusj/issues/1) Add an embedded [MCP server](docs/mcp.md) for label discovery, lookup, preview and printing.
-- [ ] [#7](https://github.com/eiaro/tusj/issues/7) Add API token authentication.
+- [x] [#1](https://github.com/eiaro/tusj/issues/1) Add an embedded [MCP server](docs/mcp.md) for label discovery, lookup, preview and printing.
+- [x] [#7](https://github.com/eiaro/tusj/issues/7) Add [optional shared token authentication](README.md#shared-token-authentication) for REST, MCP and the web app.
 
 ---
 
@@ -88,7 +88,7 @@ Not decided — say so if you'd use one of these.
 | Frontend | Plugins never need frontend code; the app builds forms and settings from what the backend describes. |
 | InvenTree | Tusj fetches from InvenTree (search in Tusj → print). An InvenTree-side plugin is not ruled out (see *Ideas*). |
 | Default printer | Installation-wide. Explicit choice takes precedence over the label type, plugin, and system defaults, in that order. |
-| Login | None for now: Tusj runs on a home network, and everyone there may change the settings. |
+| Access | Trusted private networks only. One optional shared bearer token grants full access. |
 | Running on a Pi | In containers, with only the detected USB printers mapped in. |
 | Own labels | Designed in the label editor and stored as JSON in `designs/`; Python plugins are for labels that need code, and can provide data to designs. |
 

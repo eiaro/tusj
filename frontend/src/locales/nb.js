@@ -1,4 +1,12 @@
 export default {
+  auth: {
+    token: 'Tilgangstoken for Tusj',
+    session: 'Huskes i denne fanen. Du kan fjerne tokenet i Innstillinger.',
+    open: 'Åpne Tusj',
+    forget: 'Glem token',
+    invalid: 'Ugyldig token. Prøv igjen.',
+    failed: 'Kunne ikke bekrefte tokenet. Sjekk tilkoblingen.',
+  },
   _name: 'Norsk',
 
   common: {

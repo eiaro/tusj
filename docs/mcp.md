@@ -4,8 +4,13 @@ Tusj can serve Model Context Protocol tools at `http://<tusj-host>:8000/mcp`.
 The optional endpoint runs inside the existing backend with stateless Streamable HTTP and JSON responses.
 It is disabled by default.
 
-**Use a trusted private network only.** There is no authentication. Anyone who can reach
-the backend can use its configured plugins, read inventory data and submit jobs.
+Tusj is designed for trusted private networks. Do not expose Tusj directly to the public internet, even when token authentication is enabled. For remote access, use a trusted VPN or an appropriately secured access gateway. Use HTTPS when transmitting authentication tokens over untrusted networks.
+
+[Shared token authentication](../README.md#shared-token-authentication) is disabled by default.
+When enabled, send `Authorization: Bearer <token>` with every MCP request, including initialization.
+The shared token grants full application access, including REST administration.
+Without authentication, anyone who can reach the backend can use its configured plugins,
+read inventory data and submit jobs.
 Keep port 8000 off the public internet. Host and Origin checks help protect browsers
 against DNS rebinding, but a native client can set its own headers. Restrict access at
 the network boundary and require confirmation in your client before printing.
@@ -28,7 +33,40 @@ automatically. Native clients can omit Origin. If sent, it must be an HTTP origi
 for an allowed host and port. No extra port, service or Compose change is needed.
 Remove the section or set `enabled: false` and restart to disable MCP.
 
-## Connect
+## Claude Desktop with mcp-remote
+
+Enable MCP above and [generate and configure the shared token](../README.md#shared-token-authentication).
+Install Node.js on the client. Store the following single line in a private file readable
+only by your user, replacing the placeholder with your token.
+
+```text
+Authorization: Bearer YOUR_GENERATED_TOKEN
+```
+
+Add this entry to `claude_desktop_config.json`. Replace the host and absolute header file
+path. On Windows, use an absolute path such as `C:/Users/you/.tusj-header`.
+
+```json
+{
+  "mcpServers": {
+    "tusj": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote@0.18.3", "http://tusj.local:8000/mcp",
+        "--transport", "http-only", "--allow-http",
+        "--header-file", "/Users/you/.tusj-header", "--silent"
+      ]
+    }
+  }
+}
+```
+
+Use `--allow-http` only on a trusted private LAN. For HTTPS, change the URL and remove
+that flag. The [mcp-remote header file](https://github.com/punkpeye/mcp-remote#custom-headers)
+keeps the token out of process arguments. Restart Claude Desktop after changing the file.
+Confirm that `list_printers` works before submitting a job.
+
+## Connect without authentication
 
 Choose Streamable HTTP and enter `http://tusj.local:8000/mcp`. For clients using
 the following JSON format, add the server to your client settings.

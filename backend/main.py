@@ -12,6 +12,7 @@ import yaml
 
 import design as designs
 import printers
+from auth import BearerAuth, token_digest
 from discovery import default_subnet, scan
 from jobs import JobLog
 from i18n import LANGUAGES, AppError, localized, normalize_language
@@ -33,10 +34,11 @@ MAX_COPIES = 50
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    config = load_config()
+    app.state.token_digest = token_digest(config)
     jobs.initialize()
     designs.add_examples()
     registry.load()
-    config = load_config()
     registry.configure(config.get("plugins"))
     mcp = config.get("mcp")
     if isinstance(mcp, dict) and mcp.get("enabled") is True:
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Tusj API", version=__version__, lifespan=lifespan,
               license_info={"name": "MIT", "identifier": "MIT"})
 
+app.add_middleware(BearerAuth)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -76,7 +79,11 @@ def load_config() -> dict:
             # Start empty; printers can be added from the app, which then creates the file.
             return printers.migrate({})
         with open(CONFIG_FILE, encoding="utf-8") as f:
-            config = yaml.safe_load(f) or {}
+            try:
+                config = yaml.safe_load(f) or {}
+            except yaml.YAMLError:
+                # YAML parser diagnostics can include the entire token line.
+                raise AppError(500, "invalid_config", "Invalid YAML in config.yaml") from None
     # Older configs have a single `printer:`; it is rewritten as `printers:` on the next save.
     return printers.migrate(config)
 
