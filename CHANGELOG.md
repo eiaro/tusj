@@ -4,6 +4,21 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- The optional [MCP server](docs/mcp.md) runs at `/mcp` on the existing backend port 8000. Clients can discover labels and printers, search lookup fields, preview PNGs and submit jobs through the existing print queue and history.
+- [Shared token authentication](README.md#shared-token-authentication) protects REST, MCP and the web app with one bearer token. The browser remembers it for the tab session. Use **Settings → Forget token** to remove it.
+
+### Upgrading
+
+MCP and authentication are both disabled by default. Existing installations need no configuration changes. Keep your configuration, persistent data and any `compose.usb.yaml` override when recreating containers.
+
+### Security
+
+The shared token grants full application access. Tusj is designed for trusted private networks. Do not expose Tusj directly to the public internet, even when token authentication is enabled. For remote access, use a trusted VPN or an appropriately secured access gateway. Use HTTPS when transmitting authentication tokens over untrusted networks.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added
@@ -106,7 +121,8 @@ The first public version: label printing from your phone to a Brother QL printer
 
 See the [roadmap](ROADMAP.md) for what's next.
 
-[Unreleased]: https://github.com/eiaro/tusj/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/eiaro/tusj/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eiaro/tusj/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eiaro/tusj/releases/tag/v0.3.0
 [0.2.0]: https://github.com/eiaro/tusj/releases/tag/v0.2.0

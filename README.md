@@ -40,7 +40,7 @@ The installer pulls prebuilt images, so nothing is compiled on the machine. Open
 
 Tusj needs a **64-bit OS**: on a Raspberry Pi 3, 4 or 5, install *Raspberry Pi OS Lite (64-bit)* with Raspberry Pi Imager. The installer stops with an explanation on a 32-bit OS.
 
-The installer and Compose pull the latest stable release for both services by default. To pin a release, set `TUSJ_IMAGE_TAG=v0.4.0` in `/srv/tusj/.env`. To opt into builds from `main`, set `TUSJ_IMAGE_TAG=edge`. You can also pass the variable in the environment of the installer.
+The installer and Compose pull the latest stable release for both services by default. To pin a release, set `TUSJ_IMAGE_TAG=v0.5.0` in `/srv/tusj/.env`. To opt into builds from `main`, set `TUSJ_IMAGE_TAG=edge`. You can also pass the variable in the environment of the installer.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eiaro/tusj/main/scripts/raspberry-pi/install.sh | bash
