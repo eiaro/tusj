@@ -152,6 +152,46 @@ Printer and plugin settings live in `config.yaml` and can be edited from the app
 | Health | `GET /health`, used by the container healthcheck |
 | Mounted into the backend | `config.yaml`, `templates/`, `plugins/` (your own), `designs/`, `prints/`, `data/` |
 
+## Shared token authentication
+
+Tusj is designed for trusted private networks. Do not expose Tusj directly to the public internet, even when token authentication is enabled. For remote access, use a trusted VPN or an appropriately secured access gateway. Use HTTPS when transmitting authentication tokens over untrusted networks.
+
+Authentication is off by default. Without it, anyone who can reach Tusj can change settings,
+read history and print. **One shared token grants full application access**, including REST,
+the web app and MCP when enabled. There are no per-client permissions.
+
+Generate a fresh token locally with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`.
+In `config.yaml`, replace the empty string with that generated value before starting the backend.
+
+```yaml
+auth:
+  enabled: true
+  token: ""  # paste the generated token here
+```
+
+Protect this plaintext file and its backups. An empty or malformed token prevents startup
+when enabled. Restart the backend after changing authentication. If your editor replaces
+the bind-mounted file, recreate the backend with your existing Compose files, including
+`compose.usb.yaml` on USB installations. To revoke a token, replace it with a newly generated
+one, restart or recreate the backend and update each client. Setting `enabled: false`
+restores unauthenticated access.
+
+The web app prompts for the token and remembers it in the tab's session storage.
+Choose **Settings → Forget token** to remove it. The static frontend remains public.
+The backend checks the bearer header before serving REST, API documentation and MCP.
+Missing or invalid credentials return HTTP 401. Anonymous `GET /health` returns only
+`{"status":"ok"}` when protected. Authenticated health requests retain full diagnostics.
+
+For REST, save one line, `Authorization: Bearer YOUR_GENERATED_TOKEN`, in a private file
+such as `~/.tusj-header` readable only by you. Keep tokens out of URLs and command arguments.
+
+```bash
+curl --fail --header "@$HOME/.tusj-header" http://tusj.local:8000/printers
+```
+
+See [Claude Desktop with mcp-remote](docs/mcp.md#claude-desktop-with-mcp-remote)
+for the same credential with an MCP client.
+
 ## Translations
 
 Tusj ships in English and Norwegian Bokmål; the language follows the browser and can be changed under Settings. To add a language, e.g. Swedish (`sv`):
@@ -192,7 +232,7 @@ The tests never touch your `config.yaml` or a real printer.
 
 - The label editor is new and made for a computer, not the phone. Barcodes and images aren't in it yet.
 - Die-cut labels only work with designs from the label editor, and narrow tape (12 mm) would look better with rotated text.
-- No login: anyone on your network can change the settings.
+- The optional shared token grants the same access to every client.
 
 What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadmap](ROADMAP.md)**.
 

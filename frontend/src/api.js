@@ -1,3 +1,5 @@
+import { currentToken, forgetToken } from './access.svelte.js'
+
 /** Error from the backend. `code`/`params` are translated by errorText() in i18n.svelte.js. */
 export class ApiError extends Error {
   constructor(message, code = null, params = {}) {
@@ -7,12 +9,23 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, options = {}) {
+export async function verifyToken(token) {
+  await request('/languages', {}, token)
+}
+
+async function request(path, options = {}, token = currentToken()) {
   let res
   try {
-    res = await fetch(`/api${path}`, options)
+    const headers = new Headers(options.headers)
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    res = await fetch(`/api${path}`, { ...options, headers })
   } catch (e) {
     throw new ApiError(e.message, 'network')
+  }
+  if (res.status === 401 && res.headers.get('WWW-Authenticate') === 'Bearer') {
+    // Ignore stale challenges after a new token was accepted. Never replay a submission.
+    if (token === currentToken()) forgetToken()
+    throw new ApiError('Unauthorized', 'unauthorized')
   }
   if (!res.ok) {
     let error = new ApiError(`${res.status} ${res.statusText}`)

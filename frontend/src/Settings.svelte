@@ -1,4 +1,5 @@
 <script>
+  import { currentToken, forgetToken } from './access.svelte.js'
   import { getHealth, getLabelTypes, getPlugins, getPrinterOptions, getPrinters, getPrinterStatus, setLabelPrinter } from './api.js'
   import JobLog from './JobLog.svelte'
   import { LOCALES, errorText, i18n, pick, setLocale, t } from './i18n.svelte.js'
@@ -99,6 +100,10 @@
     loadLabelTypes()
   }
 </script>
+
+{#if currentToken()}
+  <button class="chip" onclick={forgetToken}>{t('auth.forget')}</button>
+{/if}
 
 <section class="language">
   <span class="label" id="language-label">{t('settings.language')}</span>

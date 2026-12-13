@@ -2,7 +2,17 @@
 # printer addresses and plugin settings such as API tokens.
 # Most of this can be edited from the app under Settings.
 
-# Optional, unauthenticated MCP on trusted networks only. See docs/mcp.md.
+# Tusj is designed for trusted private networks. Do not expose Tusj directly to the public internet, even when token authentication is enabled. For remote access, use a trusted VPN or an appropriately secured access gateway. Use HTTPS when transmitting authentication tokens over untrusted networks.
+#
+# The shared token grants full application access. Generate a token locally with
+# python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
+# Set it before enabling auth. Restart the backend after enabling or rotating it.
+# Protect this file and backups. See README.md for REST and docs/mcp.md for Claude Desktop.
+auth:
+  enabled: false
+  token: ""
+
+# Optional MCP on trusted networks only. Uses the same auth settings as REST.
 mcp:
   enabled: false
   # allowed_hosts: ["tusj.local:8000", "192.168.1.42:8000"]

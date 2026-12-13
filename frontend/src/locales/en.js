@@ -1,4 +1,12 @@
 export default {
+  auth: {
+    token: 'Tusj access token',
+    session: 'Remembered for this tab. You can forget the token in Settings.',
+    open: 'Open Tusj',
+    forget: 'Forget token',
+    invalid: 'Invalid token. Try again.',
+    failed: 'Could not verify the token. Check your connection.',
+  },
   _name: 'English',
 
   common: {
