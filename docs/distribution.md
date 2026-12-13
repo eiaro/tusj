@@ -6,10 +6,10 @@ The application images carry `org.opencontainers.image.licenses=MIT` for Tusj. E
 
 ## Obtain the exact sources
 
-For images published through the v0.4.0 workflow, the OCI label `org.opencontainers.image.revision` identifies the Tusj commit. The label `io.github.eiaro.tusj.corresponding-source` identifies the source image, available without authentication or a charge from the same public GHCR package. Retrieve the label from the image you actually downloaded, especially when using the moving `latest` or `edge` tag.
+For images published from v0.4.0 onward, the OCI label `org.opencontainers.image.revision` identifies the Tusj commit. The label `io.github.eiaro.tusj.corresponding-source` identifies the source image, available without authentication or a charge from the same public GHCR package. Retrieve the label from the image you actually downloaded, especially when using the moving `latest` or `edge` tag.
 
 ```sh
-image=ghcr.io/eiaro/tusj-backend:v0.4.0
+image=ghcr.io/eiaro/tusj-backend:v0.5.0
 docker pull "$image"
 source=$(docker image inspect --format '{{ index .Config.Labels "io.github.eiaro.tusj.corresponding-source" }}' "$image")
 docker pull --platform linux/amd64 "$source"

@@ -25,10 +25,6 @@ Have an idea or need something here sooner? Open an issue.
 | **Label editor** | Design labels in the browser: text, QR codes, icons and boxes placed in mm, with a preview drawn by the backend exactly as it prints. Die-cut labels, landscape, text that shrinks to fit, and data from plugins (InvenTree parts, locations, stock items) dragged onto the label. Published designs appear on the start page and can be printed through the API. |
 | **Releases** | Version number in the API and the app, release notes in [CHANGELOG.md](CHANGELOG.md), and versioned images. Compose and the installer default to stable `latest` images for amd64 and arm64. Set `TUSJ_IMAGE_TAG` to pin a version or opt into `edge`. |
 
----
-
-## 🔜 Next
-
 ### [v0.5.0 — Integration and security](https://github.com/eiaro/tusj/milestone/3)
 
 - [x] [#1](https://github.com/eiaro/tusj/issues/1) Add an embedded [MCP server](docs/mcp.md) for label discovery, lookup, preview and printing.
@@ -36,12 +32,16 @@ Have an idea or need something here sooner? Open an issue.
 
 ---
 
-## 🕐 Later
+## 🔜 Next
 
 ### [v0.6.0 — Unified label editor](https://github.com/eiaro/tusj/milestone/2)
 
 - [ ] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
 - [ ] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
+
+---
+
+## 🕐 Later
 
 ### Editor backlog
 

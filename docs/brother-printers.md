@@ -1,4 +1,4 @@
-# Brother printer compatibility in Tusj 0.4.0
+# Brother printer compatibility in Tusj 0.5.0
 
 Tusj uses the public API of [Prent 0.2.1](https://pypi.org/project/prent/0.2.1/).
 Keep `driver: brother_ql` and your existing printer ID, model, media and
