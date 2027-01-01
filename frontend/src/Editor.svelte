@@ -2,7 +2,9 @@
   // Label editor: place text, QR codes, icons and boxes on a label of a fixed size, then publish
   // it as a label type. The picture on the canvas is drawn by the backend with the same code
   // that prints, so it is exactly what comes out; the outlines on top are only for editing.
-  import { deleteDesign, designValues, getDesignMeta, getDesigns, previewDesign, saveDesign, searchDesignSource } from './api.js'
+  // A design whose length follows the content is shown there as it is drawn, with the printed
+  // result on a chosen tape below it.
+  import { deleteDesign, designValues, getDesignMeta, getDesigns, previewDesign, previewDesignOnTape, saveDesign, searchDesignSource } from './api.js'
   import EditorData from './EditorData.svelte'
   import EditorFields from './EditorFields.svelte'
   import { LOCALES, errorText, i18n, pick, t } from './i18n.svelte.js'
@@ -31,6 +33,11 @@
   let currentValues = $state({}) // placeholder -> text shown on the label right now
   let previewError = $state(null)
 
+  let tape = $state('62') // where a design for any endless tape is shown printed
+  let sample = $state('typical') // what is shown in fields nothing is typed in for
+  let printed = $state(null) // {url, printable, length}
+  let printedError = $state(null)
+
   Promise.all([getDesignMeta(), getDesigns()])
     .then(([m, d]) => {
       meta = m
@@ -51,7 +58,7 @@
   const source = $derived(design?.source ? meta?.sources.find((s) => s.id === design.source) : null)
   const dirty = $derived(design != null && JSON.stringify(design) !== savedJson)
   const mediaChoices = $derived(
-    (meta?.media ?? []).toSorted((a, b) => (b.endless - a.endless) || a.tape_mm - b.tape_mm || (a.length_mm ?? 0) - (b.length_mm ?? 0)),
+    (meta?.media ?? []).toSorted((a, b) => (!!b.adaptive - !!a.adaptive) || (b.endless - a.endless) || a.tape_mm - b.tape_mm || (a.length_mm ?? 0) - (b.length_mm ?? 0)),
   )
 
   // Placeholders the selected element can use.
@@ -61,7 +68,10 @@
     { key: 'today', label: t('editor.placeholders.today') },
   ])
 
+  const tapes = $derived(mediaChoices.filter((m) => m.endless && !m.adaptive))
+
   function mediaLabel(m) {
+    if (m.adaptive) return t('editor.design.anyEndless')
     return m.endless
       ? `${m.tape_mm} mm ${t('editor.design.endless')}`
       : `${m.tape_mm} × ${m.length_mm.toFixed(0)} mm ${t('editor.design.dieCut')}`
@@ -186,6 +196,62 @@
     return () => clearTimeout(timer)
   })
 
+  let printedSeq = 0
+  $effect(() => {
+    const seq = ++printedSeq
+    if (!design?.auto_length) return
+    const body = $state.snapshot(design)
+    const values = $state.snapshot(testValues)
+    const args = [body, values, i18n.locale, media?.adaptive ? tape : null, sample]
+    const timer = setTimeout(async () => {
+      try {
+        const { blob, ...size } = await previewDesignOnTape(...args)
+        if (seq !== printedSeq) return
+        if (printed) URL.revokeObjectURL(printed.url)
+        printed = { url: URL.createObjectURL(blob), ...size }
+        printedError = null
+      } catch (e) {
+        if (seq === printedSeq) printedError = e
+      }
+    }, 120)
+    return () => clearTimeout(timer)
+  })
+
+  // --- Label size ---
+
+  function mediaChanged() {
+    if (media?.endless) {
+      design.length_mm ||= 29
+      if (media.adaptive) {
+        design.orientation = 'portrait'
+        setAutoLength(true)
+      }
+    } else {
+      setAutoLength(false)
+      delete design.length_mm
+    }
+  }
+
+  function setAutoLength(on) {
+    if (on) {
+      if (design.auto_length) return
+      design.auto_length = true
+      for (const el of design.elements) if (el.type === 'text' && (el.fit ?? 'shrink') === 'shrink') setFit(el, 'grow')
+      return
+    }
+    delete design.auto_length
+    for (const el of design.elements) if (el.fit === 'grow') setFit(el, 'shrink')
+  }
+
+  function setFit(el, fit) {
+    el.fit = fit
+    if (fit === 'grow') el.min_size = el.size
+    else delete el.min_size
+  }
+
+  // What new text does when it is too long.
+  const textFit = (size) => (design.auto_length ? { fit: 'grow', min_size: size } : { fit: 'shrink' })
+
   // --- Undo / redo: snapshots taken when editing pauses ---
 
   let past = []
@@ -242,7 +308,7 @@
     const w = Math.min(30, frame.w - 4)
     const base = { id: uid(), x: 2, y: 2 }
     const el = {
-      text: { ...base, type: 'text', w, h: 8, text: t('editor.add.sampleText'), size: 14, bold: false, align: 'left', valign: 'top', fit: 'shrink' },
+      text: { ...base, type: 'text', w, h: 8, text: t('editor.add.sampleText'), size: 14, bold: false, align: 'left', valign: 'top', ...textFit(14) },
       qr: { ...base, type: 'qr', w: 20, h: 20, data: source ? `{${source.key}.barcode}` : 'https://' },
       symbol: { ...base, type: 'symbol', w: 10, h: 10, value: 'mdi:star' },
       rect: { ...base, type: 'rect', w, h: 10, stroke: 0.5, radius: 1, fill: false },
@@ -260,7 +326,7 @@
     const token = `{${key}}`
     const el = isCode(key)
       ? { id: uid(), type: 'qr', w: 15, h: 15, data: token }
-      : { id: uid(), type: 'text', w: 30, h: 6, text: token, size: 12, bold: false, align: 'left', valign: 'top', fit: 'shrink' }
+      : { id: uid(), type: 'text', w: 30, h: 6, text: token, size: 12, bold: false, align: 'left', valign: 'top', ...textFit(12) }
     el.w = Math.max(MIN_SIZE, Math.min(w ?? el.w, frame.w - 2))
     el.h = Math.max(MIN_SIZE, Math.min(el.h, frame.h - 2))
     const snap = (v) => round(Math.round(v / SNAP) * SNAP)
@@ -550,6 +616,33 @@
         </p>
         {#if previewError}<p class="error">{errorText(previewError)}</p>{/if}
         <p class="muted hint">{t('editor.keys')}</p>
+
+        {#if design.auto_length}
+          <div class="printed">
+            <div class="printed-head">
+              <h3>{t('editor.printed.heading')}</h3>
+              {#if media?.adaptive}
+                <label>{t('editor.printed.tape')}
+                  <select bind:value={tape}>
+                    {#each tapes as m (m.id)}<option value={m.id}>{m.tape_mm} mm{m.two_color ? ` (${t('editor.printed.twoColor')})` : ''}</option>{/each}
+                  </select>
+                </label>
+              {/if}
+              <label>{t('editor.printed.sample')}
+                <select bind:value={sample}>
+                  {#each ['typical', 'required', 'long'] as s}<option value={s}>{t(`editor.printed.samples.${s}`)}</option>{/each}
+                </select>
+              </label>
+            </div>
+            {#if printedError}
+              <p class="error">{errorText(printedError)}</p>
+            {:else if printed}
+              <img src={printed.url} alt={t('editor.printed.alt')} style:width="{printed.printable * Math.min(zoom, 6)}px" />
+              <p class="dims muted">{t('editor.printed.size', { length: printed.length.toFixed(0) })}</p>
+            {/if}
+            <p class="muted hint">{t('editor.printed.hint')}</p>
+          </div>
+        {/if}
       </div>
 
       <div class="publish-bar">
@@ -627,11 +720,16 @@
             {/each}
           </div>
           <label>{t('editor.props.fit')}
-            <select bind:value={selected.fit}>
+            <select value={selected.fit} onchange={(e) => setFit(selected, e.currentTarget.value)}>
+              {#if design.auto_length}<option value="grow">{t('editor.props.fitGrow')}</option>{/if}
               <option value="shrink">{t('editor.props.fitShrink')}</option>
               <option value="none">{t('editor.props.fitNone')}</option>
             </select>
           </label>
+          {#if selected.fit === 'grow'}
+            <label>{t('editor.props.minSize')}<input type="number" min="4" max={selected.size} step="0.5" bind:value={selected.min_size} /></label>
+            <p class="muted small">{t('editor.props.minSizeHint')}</p>
+          {/if}
         {:else if selected.type === 'rect'}
           <div class="grid2">
             <label>{t('editor.props.stroke')}<input type="number" min="0" max="20" step="0.1" bind:value={selected.stroke} /></label>
@@ -668,20 +766,27 @@
 
         <label>{t('editor.design.media')}
           <select bind:value={design.media}
-                  onchange={() => { if (media?.endless && !design.length_mm) design.length_mm = 29; if (!media?.endless) delete design.length_mm }}>
+                  onchange={mediaChanged}>
             {#each mediaChoices as m (m.id)}<option value={m.id}>{mediaLabel(m)}</option>{/each}
           </select>
         </label>
+        {#if media?.adaptive}<p class="muted small">{t('editor.design.anyEndlessHint')}</p>{/if}
+        {#if media?.endless && design.orientation === 'portrait' && !media.adaptive}
+          <label class="check"><input type="checkbox" checked={!!design.auto_length}
+                 onchange={(e) => setAutoLength(e.currentTarget.checked)} /> {t('editor.design.autoLength')}</label>
+        {/if}
         <div class="grid2">
           {#if media?.endless}
-            <label>{t('editor.design.length')}<input type="number" min="5" max="1000" step="1" bind:value={design.length_mm} /></label>
+            <label>{t(design.auto_length ? 'editor.design.drawnLength' : 'editor.design.length')}<input type="number" min="5" max="1000" step="1" bind:value={design.length_mm} /></label>
           {/if}
-          <label>{t('editor.design.orientation')}
-            <select bind:value={design.orientation}>
-              <option value="portrait">{t('editor.design.portrait')}</option>
-              <option value="landscape">{t('editor.design.landscape')}</option>
-            </select>
-          </label>
+          {#if !design.auto_length}
+            <label>{t('editor.design.orientation')}
+              <select bind:value={design.orientation}>
+                <option value="portrait">{t('editor.design.portrait')}</option>
+                <option value="landscape">{t('editor.design.landscape')}</option>
+              </select>
+            </label>
+          {/if}
         </div>
 
         <h3>{t('editor.fields.heading')}</h3>
@@ -761,6 +866,15 @@
   .handle.s { left: 50%; top: 100%; cursor: ns-resize; }
   .handle.sw { left: 0; top: 100%; cursor: nesw-resize; }
   .handle.w { left: 0; top: 50%; cursor: ew-resize; }
+
+  .printed { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .printed-head { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 16px; margin-bottom: 12px; }
+  .printed h3 { font-size: 15px; margin: 0; }
+  .printed select {
+    margin-left: 4px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); color: inherit; font: inherit;
+  }
+  .printed img { display: block; max-width: 100%; margin: 0 auto; background: #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
 
   .dims { margin: 10px 0 0; font-size: 13px; }
   .hint { font-size: 13px; }

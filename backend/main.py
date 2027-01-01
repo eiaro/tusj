@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse, Response
 from pathlib import Path
 from pydantic import BaseModel
 from threading import RLock
+from typing import Literal
 import io
 import logging
 import os
@@ -338,6 +339,9 @@ def designs_meta():
         "variables": ds.variables(),
     } for ds_id, entry, ds in registry.data_sources()]
     media = [designs.media_info(Media.from_label(m["id"])) for m in printers.media_options()]
+    # Any endless tape: the editor draws at the reference width.
+    media.append({**designs.media_info(Media.from_label(designs.REFERENCE_MEDIA)), "id": designs.ADAPTIVE_MEDIA,
+                  "adaptive": True})
     return {"media": media, "sources": sources, "field_types": list(designs.FIELD_TYPES),
             "element_types": list(designs.ELEMENT_TYPES)}
 
@@ -374,6 +378,8 @@ def delete_design(design_id: str):
 class DesignPreview(BaseModel):
     design: dict
     values: dict = {}
+    media: str | None = None  # the tape to show a design for any endless tape on
+    sample: Literal["typical", "required", "long"] = "typical"  # what to show in fields without a value
 
 
 def _draft(design: dict) -> dict:
@@ -386,15 +392,19 @@ def _draft(design: dict) -> dict:
 @app.post("/designs/preview")
 def preview_design(req: DesignPreview, lang: str | None = None, as_designed: bool = False):
     """Draw an unsaved design, with sample text for anything not filled in. as_designed=true
-    returns landscape designs as seen in the editor instead of turned for the printer."""
+    returns the label as seen in the editor: landscape designs not turned for the printer, and
+    everything where it was placed even if the length follows the content."""
     lang = normalize_language(lang)
     design = _draft(req.design)
-    media = Media.from_label(design["media"])
-    values = _designs_plugin().values_for(design, req.values, lang, sample=True)
-    image = designs.render(design, values, media, lang, turn=not as_designed)
+    adaptive = designs.is_adaptive(design)
+    media = Media.from_label(req.media) if adaptive and req.media else designs.drawn_on(design)
+    values = _designs_plugin().values_for(design, req.values, lang, sample=req.sample)
+    image = designs.render(design, values, media, lang, turn=not as_designed, as_drawn=as_designed)
     buf = io.BytesIO()
     image.save(buf, format="PNG")
-    return Response(buf.getvalue(), media_type="image/png")
+    along = image.width if as_designed and design["orientation"] == "landscape" else image.height
+    headers = {f"X-Label-{k.capitalize()}-Mm": str(v) for k, v in media.dimensions(along).items()}
+    return Response(buf.getvalue(), media_type="image/png", headers=headers)
 
 
 @app.post("/designs/values")

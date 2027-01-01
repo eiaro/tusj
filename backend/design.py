@@ -13,6 +13,17 @@ A design is stored as designs/<id>.json:
       "elements": [ {type, x, y, w, h, ...} ]           # mm from the top left of the label
     }
 
+On endless tape a design can also follow its content and its tape:
+
+      "auto_length": true          # the label ends where the content ends; length_mm is the
+                                   # length it is drawn at, and sets the margin at the bottom
+      "media": "endless"           # any endless tape: drawn at 62 mm and scaled to the tape in
+                                   # use, with a smallest readable text size. Always auto_length.
+
+With auto_length, text can use "fit": "grow": it shrinks to "min_size" points to stay on one line,
+then wraps and pushes what is below it down. Elements that are left out close the gap they leave,
+and boxes stretch with what they surround.
+
 Text in elements may use placeholders: {title} for a field, {part.name} for a data source
 variable, {today}. An element is left out when a placeholder it uses is empty (an optional field
 left blank), so "Allergens: {allergens}" disappears without allergens. Fixed text can be one
@@ -48,6 +59,10 @@ ELEMENT_TYPES = ("text", "qr", "symbol", "rect")
 ORIENTATIONS = ("portrait", "landscape")
 ALIGN = ("left", "center", "right")
 VALIGN = ("top", "middle", "bottom")
+
+ADAPTIVE_MEDIA = "endless"   # a design for any endless tape...
+REFERENCE_MEDIA = "62"       # ...is drawn at this width
+MAX_LENGTH_MM = 1000
 
 PT_TO_PX = 300 / 72          # font sizes are in points, at the printer's 300 dpi
 MIN_SHRINK_PX = 16           # text that is shrunk to fit never gets smaller than this (~1.4 mm)
@@ -178,7 +193,7 @@ def _validate_field(spec: dict) -> dict:
     return out
 
 
-def _validate_element(el: dict, frame: tuple[float, float]) -> dict:
+def _validate_element(el: dict, frame: tuple[float, float], auto_length: bool = False) -> dict:
     if not isinstance(el, dict) or el.get("type") not in ELEMENT_TYPES:
         raise _invalid(f"Unknown element type '{el.get('type') if isinstance(el, dict) else el}'")
     fw, fh = frame
@@ -196,7 +211,11 @@ def _validate_element(el: dict, frame: tuple[float, float]) -> dict:
         out["bold"] = bool(el.get("bold", False))
         out["align"] = _choice(el, "align", ALIGN, "left")
         out["valign"] = _choice(el, "valign", VALIGN, "top")
-        out["fit"] = _choice(el, "fit", ("shrink", "none"), "shrink")
+        out["fit"] = _choice(el, "fit", ("shrink", "none", "grow"), "shrink")
+        if out["fit"] == "grow":
+            if not auto_length:
+                raise _invalid("'fit': 'grow' needs a label whose length follows the content")
+            out["min_size"] = _number(el, "min_size", 4, 300, out["size"])
     elif kind == "qr":
         if not isinstance(el.get("data", ""), str):
             raise _invalid("'data' must be text")
@@ -217,11 +236,19 @@ def validate(design: dict) -> dict:
     design = {k: v for k, v in design.items() if k != "id"}
     out = {"name": _text(design.get("name"), "The name"), "icon": str(design.get("icon") or "🏷️")[:8]}
 
-    media = Media.from_label(str(design.get("media") or ""))
-    out["media"] = media.id
+    adaptive = is_adaptive(design)
+    media = drawn_on(design)
+    out["media"] = ADAPTIVE_MEDIA if adaptive else media.id
     if media.endless:
-        out["length_mm"] = _number(design, "length_mm", 5, 1000)
+        out["length_mm"] = _number(design, "length_mm", 5, MAX_LENGTH_MM)
     out["orientation"] = _choice(design, "orientation", ORIENTATIONS, "portrait")
+    auto_length = adaptive or bool(design.get("auto_length", False))
+    if auto_length:
+        if not media.endless:
+            raise _invalid("Only endless labels can follow the length of the content")
+        if out["orientation"] != "portrait":
+            raise _invalid("A label that runs along the tape can't follow the length of the content")
+        out["auto_length"] = True
 
     source = design.get("source") or None
     if source is not None and not (isinstance(source, str) and re.match(r"^[\w-]+\.[\w-]+$", source)):
@@ -240,11 +267,21 @@ def validate(design: dict) -> dict:
     if not isinstance(elements, list):
         raise _invalid("'elements' must be a list")
     frame = frame_mm({**out}, media)
-    out["elements"] = [_validate_element(e, frame) for e in elements]
+    out["elements"] = [_validate_element(e, frame, auto_length) for e in elements]
     return out
 
 
 # --- Geometry ---
+
+def is_adaptive(design: dict) -> bool:
+    """True for a design that fits any endless tape."""
+    return design.get("media") == ADAPTIVE_MEDIA
+
+
+def drawn_on(design: dict) -> Media:
+    """The label size the coordinates of a design refer to."""
+    return Media.from_label(REFERENCE_MEDIA if is_adaptive(design) else str(design.get("media") or ""))
+
 
 def frame_mm(design: dict, media: Media) -> tuple[float, float]:
     """Width and height of the label in mm as the editor shows it (after orientation)."""
@@ -275,8 +312,13 @@ def fill(text: str, values: dict[str, str]) -> str | None:
     return PLACEHOLDER_RE.sub(lambda m: values.get(m.group(1), m.group(0)), text)
 
 
-def _px(mm: float) -> int:
-    return round(mm * DOTS_PER_MM)
+def _px(mm: float, scale: float = 1) -> int:
+    return round(mm * DOTS_PER_MM * scale)
+
+
+def _box(el: dict, scale: float = 1) -> tuple[int, int, int, int]:
+    """x, y, width and height of an element in pixels, where it is drawn in the design."""
+    return tuple(_px(el[k], scale) for k in ("x", "y", "w", "h"))
 
 
 def _text_layout(draw, text: str, role: str, size_px: int, width: int):
@@ -290,20 +332,35 @@ def _text_layout(draw, text: str, role: str, size_px: int, width: int):
     return fnt, lines, line_h, height
 
 
-def _draw_text(img: Image.Image, el: dict, text: str):
-    x, y, w, h = _px(el["x"]), _px(el["y"]), max(1, _px(el["w"])), max(1, _px(el["h"]))
+def _fit_text(el: dict, text: str, w: int, h: int, scale: float = 1, smallest: int = 1):
+    """Font, lines, line height and total height of a text, sized as its `fit` says.
+    `smallest` keeps text readable when a design is scaled down to narrow tape."""
+    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
     role = layout.FONT_BOLD if el.get("bold") else layout.FONT_REGULAR
+    size = max(smallest, round(el.get("size", 12) * PT_TO_PX * scale))
+    step = max(1, size // 30)
+    fit = el.get("fit", "shrink")
+    result = _text_layout(draw, text, role, size, w)
+    if fit == "shrink":
+        while result[3] > h and size - step >= max(MIN_SHRINK_PX, smallest):
+            size -= step
+            result = _text_layout(draw, text, role, size, w)
+    elif fit == "grow":
+        # One line (per line typed) if it fits at min_size or more, else wrapped at min_size.
+        low = min(size, max(smallest, round(el.get("min_size", el.get("size", 12)) * PT_TO_PX * scale)))
+        wanted = text.count("\n") + 1
+        while len(result[1]) > wanted and size > low:
+            size = max(low, size - step)
+            result = _text_layout(draw, text, role, size, w)
+    return result
+
+
+def _draw_text(img: Image.Image, el: dict, fitted, box):
+    x, y, w, h = box
+    fnt, lines, line_h, height = fitted
     # Drawn into a mask of the box, so text that doesn't fit is clipped to it.
     mask = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(mask)
-    size = max(1, round(el.get("size", 12) * PT_TO_PX))
-    fnt, lines, line_h, height = _text_layout(draw, text, role, size, w)
-    if el.get("fit", "shrink") == "shrink":
-        step = max(1, size // 30)
-        while height > h and size - step >= MIN_SHRINK_PX:
-            size -= step
-            fnt, lines, line_h, height = _text_layout(draw, text, role, size, w)
-
     valign = el.get("valign", "top")
     top = 0 if valign == "top" else (h - height) // 2 if valign == "middle" else h - height
     for i, line in enumerate(lines):
@@ -314,61 +371,149 @@ def _draw_text(img: Image.Image, el: dict, text: str):
     img.paste("black", (x, y), mask)
 
 
-def _paste_centered(img: Image.Image, el: dict, picture: Image.Image):
-    x, y, w, h = _px(el["x"]), _px(el["y"]), _px(el["w"]), _px(el["h"])
+def _paste_centered(img: Image.Image, box, picture: Image.Image):
+    x, y, w, h = box
     img.paste(picture, (x + (w - picture.width) // 2, y + (h - picture.height) // 2))
 
 
-def _draw_qr(img: Image.Image, el: dict, data: str):
-    size = min(_px(el["w"]), _px(el["h"]))
+def _draw_qr(img: Image.Image, data: str, box):
+    size = min(box[2], box[3])
     try:
         qr = layout.qr_image(data, size)
     except ValueError:
         raise AppError(400, "qr_too_small", "The QR code has too much data for its size; make it larger",
-                       size_mm=round(min(el["w"], el["h"]), 1))
-    _paste_centered(img, el, qr)
+                       size_mm=round(size / DOTS_PER_MM, 1))
+    _paste_centered(img, box, qr)
 
 
-def _draw_symbol(img: Image.Image, el: dict, value: str):
-    _paste_centered(img, el, symbols.symbol_image(value, min(_px(el["w"]), _px(el["h"]))))
+def _draw_symbol(img: Image.Image, value: str, box):
+    _paste_centered(img, box, symbols.symbol_image(value, max(1, min(box[2], box[3]))))
 
 
-def _draw_rect(img: Image.Image, el: dict):
+def _draw_rect(img: Image.Image, el: dict, box, scale: float = 1):
     draw = ImageDraw.Draw(img)
-    x, y = _px(el["x"]), _px(el["y"])
-    box = (x, y, x + max(1, _px(el["w"])) - 1, y + max(1, _px(el["h"])) - 1)
-    stroke = max(1, _px(el.get("stroke", 0.5))) if el.get("stroke", 0.5) > 0 else 0
-    radius = _px(el.get("radius", 0))
+    x, y, w, h = box
+    corners = (x, y, x + max(1, w) - 1, y + max(1, h) - 1)
+    stroke = max(1, _px(el.get("stroke", 0.5), scale)) if el.get("stroke", 0.5) > 0 else 0
+    radius = _px(el.get("radius", 0), scale)
     if el.get("fill"):
-        draw.rounded_rectangle(box, radius=radius, fill="black")
+        draw.rounded_rectangle(corners, radius=radius, fill="black")
     elif stroke:
-        draw.rounded_rectangle(box, radius=radius, outline="black", width=stroke)
+        draw.rounded_rectangle(corners, radius=radius, outline="black", width=stroke)
 
 
-def render(design: dict, values: dict[str, str], media: Media, lang: str = "en", turn: bool = True) -> Image.Image:
+def _flow(elements: list[dict], heights: list[int | None], length_mm: float, scale: float):
+    """Place elements down the label when its length follows the content.
+
+    `heights` are the heights in pixels they need now, None for those left out. Returns the new
+    (top, height) of each and the length of the label. Everything keeps its distance to what is
+    directly above it, so a design where nothing grows or disappears comes out as it is drawn.
+    """
+    n = len(elements)
+    y0 = [el["y"] for el in elements]
+    y1 = [el["y"] + el["h"] for el in elements]
+    order = sorted(range(n), key=lambda i: y0[i])
+
+    def is_above(a, b):
+        # Boxes are often drawn a little too tall, so let them overlap by up to half.
+        return y0[a] < y0[b] and y1[a] <= y0[b] + min(y1[a] - y0[a], y1[b] - y0[b]) / 2
+
+    above = [{a for a in range(n) if is_above(a, i)} for i in range(n)]
+    nearest = [above[i] - set().union(*(above[a] for a in above[i])) for i in range(n)]
+    # Boxes and lines stretch with what is beside or inside them from top to bottom.
+    inside = [[j for j in order if j != i and y0[i] <= y0[j] and y1[j] <= y1[i] and y1[j] - y0[j] < y1[i] - y0[i]]
+              if elements[i]["type"] == "rect" else [] for i in range(n)]
+    # What takes the place of an element that is left out: the first thing directly below it.
+    below = [min((y0[i] for i in range(n) if a in nearest[i]), default=None) for a in range(n)]
+    # In pixels, how far each element moves down and how much taller it gets. Working with the
+    # difference from the design, not with positions, keeps rounding from adding up.
+    moves, growth = {}, {}
+
+    def move(i):
+        if i not in moves:
+            moves[i] = max((after(a) for a in nearest[i]), default=0)
+        return moves[i]
+
+    def grow(i):
+        if i not in growth:
+            present = [j for j in inside[i] if heights[j] is not None]
+            growth[i] = stretch(present, inside[i]) - move(i) if present else heights[i] - _px(elements[i]["h"], scale)
+        return growth[i]
+
+    def after(a):
+        """How far what is directly below an element moves."""
+        if heights[a] is None:
+            return _px(y0[a], scale) + move(a) - _px(below[a], scale)
+        return move(a) + grow(a)
+
+    def stretch(present, drawn):
+        """How far the lowest edge of some elements moves, counting those left out as drawn."""
+        return max(_px(y1[j], scale) + move(j) + grow(j) for j in present) - max(_px(y1[j], scale) for j in drawn)
+
+    placed = [None] * n
+    for i in order:
+        if heights[i] is not None:
+            placed[i] = (_px(y0[i], scale) + move(i), max(1, _px(elements[i]["h"], scale) + grow(i)))
+    present = [i for i in order if heights[i] is not None]
+    length = _px(length_mm, scale) + (stretch(present, order) if present else 0)
+    return placed, max(1, length)
+
+
+def render(design: dict, values: dict[str, str], media: Media, lang: str = "en", turn: bool = True,
+           as_drawn: bool = False) -> Image.Image:
     """Draw the design with placeholder values for the loaded media. Elements whose text or
-    data is empty after filling in placeholders are left out."""
-    if media.id != design["media"]:
-        raise AppError(400, "media_not_supported", f"This design is made for {design['media']} labels",
-                       media=media.id)
+    data is empty after filling in placeholders are left out. as_drawn=True keeps everything
+    where it is in the design even if the length follows the content (for the editor)."""
+    adaptive = is_adaptive(design)
+    if not (media.endless if adaptive else media.id == design["media"]):
+        made_for = "endless" if adaptive else design["media"]
+        raise AppError(400, "media_not_supported", f"This design is made for {made_for} labels", media=media.id)
+    scale = media.width_px / drawn_on(design).width_px if adaptive else 1
+    smallest = layout.MIN_FONT_PX if adaptive else 1
+
+    elements, contents, boxes = design["elements"], [], []
+    for el in elements:
+        kind = el["type"]
+        content = None
+        if kind != "rect":
+            content = fill(localized(el.get({"text": "text", "qr": "data", "symbol": "value"}[kind], ""), lang), values)
+            content = (content.strip("\n") if kind == "text" else content.strip()) if content and content.strip() else None
+        x, y, w, h = _box(el, scale)
+        if kind == "text" and content:
+            w, h = max(1, w), max(1, h)
+            content = _fit_text(el, content, w, h, scale, smallest)
+            if el.get("fit") == "grow":
+                h = max(h, content[3])
+            elif adaptive:
+                h = max(h, content[3] - content[2] * (len(content[1]) - 1))  # at least one whole line
+        contents.append(content)
+        boxes.append((x, y, w, h))
+    shown = [el["type"] == "rect" or content is not None for el, content in zip(elements, contents)]
+
     across = media.width_px
-    along = _px(design["length_mm"]) if media.endless else media.height_px
+    along = _px(design["length_mm"], scale) if media.endless else media.height_px
+    if design.get("auto_length") and not as_drawn:
+        placed, along = _flow(elements, [box[3] if s else None for box, s in zip(boxes, shown)],
+                              design["length_mm"], scale)
+        if along > _px(MAX_LENGTH_MM):
+            raise AppError(400, "label_too_long", f"The label would be longer than {MAX_LENGTH_MM} mm",
+                           max_mm=MAX_LENGTH_MM)
+        boxes = [(x, p[0], w, p[1]) if p else (x, y, w, h) for (x, y, w, h), p in zip(boxes, placed)]
+
     landscape = design.get("orientation") == "landscape"
     img = Image.new("RGB", (along, across) if landscape else (across, along), "white")
-    for el in design["elements"]:
+    for el, content, box, show in zip(elements, contents, boxes, shown):
         kind = el["type"]
+        if not show:
+            continue
         if kind == "rect":
-            _draw_rect(img, el)
-            continue
-        content = fill(localized(el.get({"text": "text", "qr": "data", "symbol": "value"}[kind], ""), lang), values)
-        if not content or not content.strip():
-            continue
-        if kind == "text":
-            _draw_text(img, el, content.strip("\n"))
+            _draw_rect(img, el, box, scale)
+        elif kind == "text":
+            _draw_text(img, el, content, box)
         elif kind == "qr":
-            _draw_qr(img, el, content.strip())
+            _draw_qr(img, content, box)
         else:
-            _draw_symbol(img, el, content.strip())
+            _draw_symbol(img, content, box)
     # Landscape designs are drawn as seen and turned to run along the tape (turn=False: as seen,
     # for the editor).
     return img.transpose(Image.Transpose.ROTATE_270) if landscape and turn else img

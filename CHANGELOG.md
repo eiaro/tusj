@@ -4,6 +4,18 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- Label editor: choose **Any endless tape** as the label size to make one design that fits every endless tape, 12–102 mm. It is drawn at 62 mm and scaled when printing, with a smallest readable text size.
+- Label editor: on endless tape, the length can follow the content. Long text wraps and moves what is below it down, boxes stretch with what they surround, and elements left out because a field is empty leave no gap.
+- Label editor: **How it prints** shows such a design on the tape you choose, with sample content, required fields only or lots of text.
+
+Existing designs and the kitchen labels print as before.
+
+### Upgrading
+
+No changes are needed. If you go back to an earlier version, designs that use this may not be shown; the files are kept.
+
 ## [0.5.2] - 2027-01-01
 
 ### Added
