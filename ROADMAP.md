@@ -35,6 +35,10 @@ Have an idea or need something here sooner? Open an issue.
 - [x] [#17](https://github.com/eiaro/tusj/issues/17) Simplify upgrades while preserving USB printer device mappings.
 - [x] Update dependencies with known vulnerabilities.
 
+### v0.5.2 — MCP-only token
+
+- [x] Optionally require the [shared token only for MCP](README.md#token-only-for-mcp).
+
 ---
 
 ## 🔜 Next
