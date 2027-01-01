@@ -27,6 +27,9 @@ and boxes stretch with what they surround.
 A "frame" element ({"type": "frame", "style": "simple" | "double" | "ornate"}) has no position: it
 always runs along the edges of the label, whatever its size.
 
+A "barcode" element has a "format" ("code128", "ean13" or "ean8"), "data" and "show_text". Its
+quiet zones are inside the box, and data that isn't valid in the format is an error.
+
 Text in elements may use placeholders: {title} for a field, {part.name} for a data source
 variable, {today}. An element is left out when a placeholder it uses is empty (an optional field
 left blank), so "Allergens: {allergens}" disappears without allergens. Fixed text can be one
@@ -42,6 +45,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+import barcodes
 import layout
 import symbols
 from i18n import AppError, localized
@@ -58,7 +62,7 @@ FIELD_ID_RE = re.compile(r"^[a-z_][a-z0-9_]{0,31}$")
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z_][\w.]*)\}")
 
 FIELD_TYPES = ("text", "number", "date", "date-presets", "select", "allergens")
-ELEMENT_TYPES = ("text", "qr", "symbol", "rect", "frame")
+ELEMENT_TYPES = ("text", "qr", "barcode", "symbol", "rect", "frame")
 FRAME_STYLES = ("simple", "double", "ornate")
 ORIENTATIONS = ("portrait", "landscape")
 ALIGN = ("left", "center", "right")
@@ -238,6 +242,14 @@ def _validate_element(el: dict, frame: tuple[float, float], auto_length: bool = 
     elif kind == "qr":
         if not isinstance(el.get("data", ""), str):
             raise _invalid("'data' must be text")
+    elif kind == "barcode":
+        out["format"] = _choice(el, "format", tuple(barcodes.FORMATS), "code128")
+        out["show_text"] = bool(el.get("show_text", True))
+        data = el.get("data", "")
+        if not isinstance(data, str):
+            raise _invalid("'data' must be text")
+        if data.strip() and not PLACEHOLDER_RE.search(data):
+            barcodes.encode(out["format"], data.strip())  # can be checked before it is printed
     elif kind == "symbol":
         if not isinstance(el.get("value", ""), str):
             raise _invalid("'value' must be text")
@@ -412,6 +424,20 @@ def _draw_qr(img: Image.Image, data: str, box):
     _paste_centered(img, box, qr)
 
 
+def _draw_barcode(img: Image.Image, el: dict, data: str, box, sampled: set[str]):
+    def draw(text):
+        return barcodes.image(el["format"], text, box[2], box[3], el["show_text"])
+
+    try:
+        picture = draw(data)
+    except AppError:
+        # Sample text in the editor is rarely a valid barcode; show one that is.
+        if not sampled & set(PLACEHOLDER_RE.findall(el["data"])):
+            raise
+        picture = draw(barcodes.FORMATS[el["format"]]["example"])
+    img.paste(picture, box[:2])
+
+
 def _draw_symbol(img: Image.Image, value: str, box):
     _paste_centered(img, box, symbols.symbol_image(value, max(1, min(box[2], box[3]))))
 
@@ -486,10 +512,11 @@ def _flow(elements: list[dict], heights: list[int | None], length_mm: float, sca
 
 
 def render(design: dict, values: dict[str, str], media: Media, lang: str = "en", turn: bool = True,
-           as_drawn: bool = False) -> Image.Image:
+           as_drawn: bool = False, sampled: set[str] = frozenset()) -> Image.Image:
     """Draw the design with placeholder values for the loaded media. Elements whose text or
     data is empty after filling in placeholders are left out. as_drawn=True keeps everything
-    where it is in the design even if the length follows the content (for the editor)."""
+    where it is in the design even if the length follows the content (for the editor).
+    `sampled` names the placeholders that hold sample text, not something typed in."""
     adaptive = is_adaptive(design)
     if not (media.endless if adaptive else media.id == design["media"]):
         made_for = "endless" if adaptive else design["media"]
@@ -506,7 +533,7 @@ def render(design: dict, values: dict[str, str], media: Media, lang: str = "en",
             boxes.append(None)
             continue
         if kind != "rect":
-            content = fill(localized(el.get({"text": "text", "qr": "data", "symbol": "value"}[kind], ""), lang), values)
+            content = fill(localized(el.get({"text": "text", "qr": "data", "barcode": "data", "symbol": "value"}[kind], ""), lang), values)
             content = (content.strip("\n") if kind == "text" else content.strip()) if content and content.strip() else None
         x, y, w, h = _box(el, scale)
         if kind == "text" and content:
@@ -547,6 +574,8 @@ def render(design: dict, values: dict[str, str], media: Media, lang: str = "en",
             _draw_text(img, el, content, box)
         elif kind == "qr":
             _draw_qr(img, content, box)
+        elif kind == "barcode":
+            _draw_barcode(img, el, content, box, sampled)
         else:
             _draw_symbol(img, content, box)
     # Landscape designs are drawn as seen and turned to run along the tape (turn=False: as seen,

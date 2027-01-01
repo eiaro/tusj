@@ -146,6 +146,17 @@ class DesignsPlugin(Plugin):
                 out[f"{source.id}.{key}"] = "" if value is None else str(value)
         return out
 
+    def sampled(self, design: dict, values: dict) -> set[str]:
+        """Placeholders values_for(..., sample=True) fills with sample text."""
+        def missing(key):
+            return values.get(key) in (None, "", [])
+
+        out = {spec["id"] for spec in design["fields"] if missing(spec["id"])}
+        source = self.source_for(design)
+        if source and missing(source.id):
+            out |= {f"{source.id}.{v['id']}" for v in source.variables()}
+        return out
+
     def label_types(self) -> list[LabelType]:
         out = []
         for d in designs.list_designs():

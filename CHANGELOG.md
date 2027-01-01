@@ -10,6 +10,7 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 - Label editor: on endless tape, the length can follow the content. Long text wraps and moves what is below it down, boxes stretch with what they surround, and elements left out because a field is empty leave no gap.
 - Label editor: **How it prints** shows such a design on the tape you choose, with sample content, required fields only or lots of text.
 - Label editor: add a **Frame** – simple, double or ornate, the same as on the kitchen labels. It follows the edge of the label on every size and length.
+- Label editor: add a **Barcode** – Code 128, EAN-13 or EAN-8 – with fixed content or from a field or data source, with or without the content printed below. Wrong check digits, characters the format can't hold and too little room give an error instead of a barcode that doesn't scan.
 
 ### Changed
 

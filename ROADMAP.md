@@ -22,7 +22,7 @@ Have an idea or need something here sooner? Open an issue.
 | **Running it** | Podman/Docker containers with a healthcheck; `config.yaml` kept out of git; backend test suite (pytest). |
 | **Easy install** | One `curl` command installs to `/srv/tusj` from multi-architecture images (amd64/arm64) published by GitHub Actions. |
 | **Raspberry Pi and USB** | Runs on a Pi (ARM64) with a QL-700 over USB, tested on real hardware. `install.sh --usb` finds connected QL printers and maps only those into the container. See [docs/usb-printers.md](docs/usb-printers.md). |
-| **Label editor** | Design labels in the browser: text, QR codes, icons and boxes placed in mm, with a preview drawn by the backend exactly as it prints. Die-cut labels, landscape, text that shrinks to fit, and data from plugins (InvenTree parts, locations, stock items) dragged onto the label. Published designs appear on the start page and can be printed through the API. |
+| **Label editor** | Design labels in the browser: text, QR codes, barcodes, icons and boxes placed in mm, with a preview drawn by the backend exactly as it prints. Die-cut labels, landscape, text that shrinks to fit, and data from plugins (InvenTree parts, locations, stock items) dragged onto the label. Published designs appear on the start page and can be printed through the API. |
 | **Releases** | Version number in the API and the app, release notes in [CHANGELOG.md](CHANGELOG.md), and versioned images. Compose and the installer default to stable `latest` images for amd64 and arm64. Set `TUSJ_IMAGE_TAG` to pin a version or opt into `edge`. |
 
 ### [v0.5.0 — Integration and security](https://github.com/eiaro/tusj/milestone/3)
@@ -49,7 +49,7 @@ Have an idea or need something here sooner? Open an issue.
   - [x] Designs that fit any endless tape, with a length that follows the content.
   - [x] Decorative frames in the editor.
   - [x] Premade food and spice jars as editor designs.
-- [ ] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
+- [x] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
 
 ---
 
