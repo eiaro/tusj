@@ -4,6 +4,8 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
 ### Added
 
 - Label editor: choose **Any endless tape** as the label size to make one design that fits every endless tape, 12–102 mm. It is drawn at 62 mm and scaled when printing, with a smallest readable text size.
@@ -175,7 +177,8 @@ The first public version: label printing from your phone to a Brother QL printer
 
 See the [roadmap](ROADMAP.md) for what's next.
 
-[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/eiaro/tusj/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/eiaro/tusj/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/eiaro/tusj/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/eiaro/tusj/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/eiaro/tusj/compare/v0.4.0...v0.5.0

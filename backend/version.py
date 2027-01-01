@@ -1,2 +1,2 @@
 """Tusj's version. Keep in step with "version" in frontend/package.json (a test checks this)."""
-__version__ = "0.5.2"
+__version__ = "0.6.0"

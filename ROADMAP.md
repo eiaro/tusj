@@ -39,10 +39,6 @@ Have an idea or need something here sooner? Open an issue.
 
 - [x] Optionally require the [shared token only for MCP](README.md#token-only-for-mcp).
 
----
-
-## 🔜 Next
-
 ### [v0.6.0 — Unified label editor](https://github.com/eiaro/tusj/milestone/2)
 
 - [x] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
@@ -50,6 +46,12 @@ Have an idea or need something here sooner? Open an issue.
   - [x] Decorative frames in the editor.
   - [x] Premade food and spice jars as editor designs.
 - [x] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
+
+---
+
+## 🔜 Next
+
+No release is planned yet. See *Later* for what is waiting.
 
 ---
 
