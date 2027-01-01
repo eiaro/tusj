@@ -102,6 +102,7 @@ Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here t
 - **What you see is what prints:** the label on the screen is drawn by the backend with the same code that prints it.
 - **Data:** add fields that are filled in when printing (text, dates with presets, choices, allergens), and pick a data source such as an InvenTree part. Drag a field or a variable onto the label from the **Data** panel; search for a real part to see the label with real data.
 - **Endless or die-cut labels**, across or along the tape, text per language.
+- **Fit any tape.** Choose *Any endless tape* as the label size, and one design works on 12–102 mm: it is drawn at 62 mm and scaled when printing. The length follows the content – long text wraps and moves what is below it down, and empty fields leave no gap. *How it prints* shows the result on each tape. QR codes are scaled too, so check that they are large enough on narrow tape.
 - **Publish**, and the label appears on the start page. Designs are saved as JSON in `designs/`.
 
 The bundled **InvenTree stock item** design is published automatically on fresh installations and upgrades. It uses 62 mm endless tape. Open it in the editor to adjust the layout for other media and publish your changes. Updates keep your edits and leave deleted designs absent.

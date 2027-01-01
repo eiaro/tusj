@@ -158,15 +158,25 @@ export async function deleteDesign(id) {
   return (await request(`/designs/${id}`, { method: 'DELETE' })).json()
 }
 
-/** The design drawn by the backend exactly as it will print (as seen, not turned for the printer). */
 export async function designValues(design, values, lang) {
   const res = await post(withParams('/designs/values', { lang }), { design, values })
   return res.json()
 }
 
+/** The design drawn by the backend as it is laid out in the editor (not turned for the printer). */
 export async function previewDesign(design, values, lang) {
   const res = await post(withParams('/designs/preview', { lang, as_designed: true }), { design, values })
   return res.blob()
+}
+
+/** A design whose length follows the content, exactly as it will print on a tape. */
+export async function previewDesignOnTape(design, values, lang, media, sample) {
+  const res = await post(withParams('/designs/preview', { lang }), { design, values, media, sample })
+  return {
+    blob: await res.blob(),
+    printable: Number(res.headers.get('X-Label-Printable-Mm')),
+    length: Number(res.headers.get('X-Label-Length-Mm')),
+  }
 }
 
 export async function searchDesignSource(sourceId, query, lang) {

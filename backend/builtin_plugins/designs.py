@@ -44,9 +44,14 @@ def _format(spec: dict, value, lang: str) -> str:
     return str(value)
 
 
-def sample_value(spec: dict, lang: str) -> str:
-    """What the editor shows for a field before anything is typed in."""
+def sample_value(spec: dict, lang: str, long: bool = False) -> str:
+    """What the editor shows for a field before anything is typed in. long=True gives as much as
+    someone might fill in, to see how a label copes."""
     kind = spec["type"]
+    if long and kind == "allergens":
+        return ", ".join(label.allergen_name(a["id"], lang) for a in label.load_allergens())
+    if long and kind == "text":
+        return " ".join([localized(spec.get("placeholder") or spec["label"], lang)] * 8)
     if kind == "date":
         return format_date(date.today(), lang)
     if kind == "date-presets":
@@ -68,7 +73,8 @@ class DesignLabel(LabelType):
         self.id = design["id"]
         self.name = design["name"]
         self.icon = design.get("icon") or "🏷️"
-        self.media = ExactMedia(design["media"])
+        # A design for any endless tape has the default requirements; others fit one label size.
+        self.media = MediaRequirements() if designs.is_adaptive(design) else ExactMedia(design["media"])
 
     def fields(self) -> list[dict]:
         out = []
@@ -106,9 +112,10 @@ class DesignsPlugin(Plugin):
             return None
         return self.registry.data_source(design["source"])[1]
 
-    def values_for(self, design: dict, values: dict, lang: str, sample: bool = False) -> dict[str, str]:
+    def values_for(self, design: dict, values: dict, lang: str, sample: bool | str = False) -> dict[str, str]:
         """Placeholder values for a design. With sample=True (the editor), anything not given
-        is filled with sample text instead of raising 'required'."""
+        is filled with sample text instead of raising 'required'. sample="required" leaves
+        optional fields empty, sample="long" uses long text."""
         out = {"today": format_date(date.today(), lang)}
         specs = design["fields"]
         for spec in specs:
@@ -116,7 +123,8 @@ class DesignsPlugin(Plugin):
         if sample:
             given = {k: v for k, v in values.items() if v not in (None, "", [])}
             for spec in specs:
-                out[spec["id"]] = sample_value(spec, lang)
+                if sample != "required" or spec["required"]:
+                    out[spec["id"]] = sample_value(spec, lang, long=sample == "long")
             specs = [{**s, "required": False} for s in specs if s["id"] in given]
             values = given
         resolved = resolve_values([_form_field(s) for s in specs], values, lang)
