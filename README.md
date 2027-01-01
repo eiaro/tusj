@@ -182,6 +182,23 @@ The backend checks the bearer header before serving REST, API documentation and 
 Missing or invalid credentials return HTTP 401. Anonymous `GET /health` returns only
 `{"status":"ok"}` when protected. Authenticated health requests retain full diagnostics.
 
+### Token only for MCP
+
+To use the web app without a token while MCP clients need one, add `scope: mcp` and restart the backend:
+
+```yaml
+auth:
+  enabled: true
+  token: ""  # paste the generated token here
+  scope: mcp  # default: all
+```
+
+Only `/mcp` then requires the token. **The REST API is as open as the web app**, because the web app uses it.
+Anyone who can reach Tusj can still print, read history and change settings. The token keeps
+unauthorized MCP clients out, but doesn't protect Tusj itself.
+
+### Using the token with REST
+
 For REST, save one line, `Authorization: Bearer YOUR_GENERATED_TOKEN`, in a private file
 such as `~/.tusj-header` readable only by you. Keep tokens out of URLs and command arguments.
 
@@ -232,7 +249,7 @@ The tests never touch your `config.yaml` or a real printer.
 
 - The label editor is new and made for a computer, not the phone. Barcodes and images aren't in it yet.
 - Die-cut labels only work with designs from the label editor, and narrow tape (12 mm) would look better with rotated text.
-- The optional shared token grants the same access to every client.
+- The optional shared token grants the same access to every client. It can cover everything or only MCP.
 
 What's new is in the **[changelog](CHANGELOG.md)**, what's next in the **[roadmap](ROADMAP.md)**.
 

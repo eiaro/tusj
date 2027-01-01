@@ -9,6 +9,7 @@ Tusj is designed for trusted private networks. Do not expose Tusj directly to th
 [Shared token authentication](../README.md#shared-token-authentication) is disabled by default.
 When enabled, send `Authorization: Bearer <token>` with every MCP request, including initialization.
 The shared token grants full application access, including REST administration.
+To require it only for MCP, set [`auth.scope: mcp`](../README.md#token-only-for-mcp).
 Without authentication, anyone who can reach the backend can use its configured plugins,
 read inventory data and submit jobs.
 Keep port 8000 off the public internet. Host and Origin checks help protect browsers

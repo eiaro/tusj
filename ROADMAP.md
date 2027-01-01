@@ -92,7 +92,7 @@ Not decided — say so if you'd use one of these.
 | Frontend | Plugins never need frontend code; the app builds forms and settings from what the backend describes. |
 | InvenTree | Tusj fetches from InvenTree (search in Tusj → print). An InvenTree-side plugin is not ruled out (see *Ideas*). |
 | Default printer | Installation-wide. Explicit choice takes precedence over the label type, plugin, and system defaults, in that order. |
-| Access | Trusted private networks only. One optional shared bearer token grants full access. |
+| Access | Trusted private networks only. One optional shared bearer token grants full access, required everywhere or only for MCP. |
 | Running on a Pi | In containers, with only the detected USB printers mapped in. |
 | Own labels | Designed in the label editor and stored as JSON in `designs/`; Python plugins are for labels that need code, and can provide data to designs. |
 

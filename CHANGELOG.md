@@ -4,6 +4,10 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- Set `auth.scope: mcp` to require the shared token only for MCP and keep the web app and REST API open. The default still protects everything. See [Token only for MCP](README.md#token-only-for-mcp).
+
 ## [0.5.1] - 2027-01-01
 
 ### Fixed
