@@ -30,6 +30,11 @@ Have an idea or need something here sooner? Open an issue.
 - [x] [#1](https://github.com/eiaro/tusj/issues/1) Add an embedded [MCP server](docs/mcp.md) for label discovery, lookup, preview and printing.
 - [x] [#7](https://github.com/eiaro/tusj/issues/7) Add [optional shared token authentication](README.md#shared-token-authentication) for REST, MCP and the web app.
 
+### v0.5.1 — Maintenance
+
+- [x] [#17](https://github.com/eiaro/tusj/issues/17) Simplify upgrades while preserving USB printer device mappings.
+- [x] Update dependencies with known vulnerabilities.
+
 ---
 
 ## 🔜 Next
@@ -50,7 +55,6 @@ Have an idea or need something here sooner? Open an issue.
 
 ### USB printers
 
-- [ ] [#17](https://github.com/eiaro/tusj/issues/17) Simplify upgrades while preserving USB printer device mappings.
 - [ ] Verify on hardware when USB printing reports *printed* and how it reports errors such as an empty roll or wrong tape.
 - [ ] Search for USB printers in Settings, not only in the installer.
 
