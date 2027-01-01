@@ -4,6 +4,22 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.5.1] - 2027-01-01
+
+### Fixed
+
+- Updating no longer needs `--usb`. The installer recognises an earlier USB setup, maps the printers where they are now and warns if one is missing. It used to reuse the old device path, which could stop the backend from starting after a printer was reconnected.
+- Updating with Podman removes the old containers before starting the new ones, avoiding name conflicts in podman-compose. Images are pulled first, so a failed download leaves Tusj running.
+
+### Security
+
+- Update FastAPI to 0.168.5 (with Starlette 1.x), Pillow to 13.0.0 and python-multipart to 0.0.37, which fix known vulnerabilities. Label output is unchanged.
+- Update Vite to 8.4.6, which fixes remote code execution through a development server exposed to the network. The published images don't run that server.
+
+### Upgrading
+
+Run the install command again, without `--usb`. See [Updating](docs/usb-printers.md#updating) for how to check USB printers afterwards.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
@@ -121,7 +137,8 @@ The first public version: label printing from your phone to a Brother QL printer
 
 See the [roadmap](ROADMAP.md) for what's next.
 
-[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/eiaro/tusj/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/eiaro/tusj/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eiaro/tusj/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/eiaro/tusj/releases/tag/v0.3.0

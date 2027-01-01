@@ -9,8 +9,9 @@ Install Tusj to /srv/tusj. Podman is preferred when available; use --docker
 to select Docker explicitly. INSTALL_DIR overrides the default location.
 
 --usb  Detect connected Brother QL USB printers and give the backend container
-       access to them (generates compose.usb.yaml). Rerun with --usb after
-       connecting another printer.
+       access to them (generates compose.usb.yaml). Needed once, and again
+       after connecting another printer. Later runs without --usb keep the
+       USB setup and refresh the device mapping.
 
 Run from a checkout, or pipe this script from GitHub with curl. When piped,
 the installer downloads the Tusj source archive before installing.
@@ -189,6 +190,18 @@ if ! mkdir -p "$install_dir"; then
 fi
 install_dir="$(cd -- "$install_dir" && pwd)"
 
+# What an earlier run left behind decides how the containers are replaced below. The marker
+# also covers a USB printer that was switched off when the mapping was last refreshed.
+usb_override=compose.usb.yaml
+upgrade=false
+usb_configured=false
+if [[ -f "$install_dir/compose.yaml" ]]; then
+  upgrade=true
+fi
+if [[ -f "$install_dir/$usb_override" || -f "$install_dir/.compose.usb.applied" ]]; then
+  usb_configured=true
+fi
+
 # templates/ is meant to be edited. When updating, keep a copy of any shipped file that was
 # changed locally before replacing it; files you added are left alone. plugins/ is only for your
 # own plugins: the bundled ones (InvenTree, Quick label) ship in the backend image.
@@ -234,7 +247,6 @@ mkdir -p "$install_dir/plugins" "$install_dir/designs"
 
 printf 'Installed Tusj files in %s using %s.\n' "$install_dir" "$selected_runtime"
 
-usb_override=compose.usb.yaml
 usb_problems=0
 if [[ -f "$usb_script" ]]; then
   # Also used at boot by the unit below, and kept current on every update.
@@ -293,26 +305,60 @@ EOF
       usb_problems=1
     fi
   fi
+elif [[ "$usb_configured" == true ]]; then
+  # Updating an installation that was set up with --usb. Device numbers change when a printer
+  # is reconnected, so map the printers where they are now. Permissions and the boot unit are
+  # already in place, so this needs no sudo.
+  # shellcheck source=usb.sh
+  source "$usb_script"
+  printf '\nRefreshing the USB printer mapping from the earlier --usb setup.\n'
+  usb_before=0
+  if [[ -f "$install_dir/$usb_override" ]]; then
+    usb_before="$(grep -c '^ *- /dev/bus/usb/' "$install_dir/$usb_override" || true)"
+  fi
+  usb_printers=()
+  while IFS= read -r usb_line; do
+    [[ -n "$usb_line" ]] && usb_printers+=("$usb_line")
+  done < <(usb_scan)
+  for usb_line in "${usb_printers[@]}"; do
+    IFS=$'\t' read -r usb_vid usb_pid usb_model usb_path <<<"$usb_line"
+    printf '  %s  usb://0x%s:0x%s  %s\n' "$usb_model" "$usb_vid" "$usb_pid" "$usb_path"
+  done
+  if ((${#usb_printers[@]} == 0 || ${#usb_printers[@]} < usb_before)); then
+    usb_warn "Found ${#usb_printers[@]} USB printer(s); $usb_before mapped before. Your printer settings are kept. Switch on the missing printer and run this command again."
+    usb_problems=1
+  fi
+  if ! usb_write_override "$install_dir/$usb_override" "${usb_printers[@]}"; then
+    printf 'Could not write %s/%s.\n' "$install_dir" "$usb_override" >&2
+    exit 1
+  fi
+  if [[ "$selected_runtime" == Podman && "$(id -u)" != 0 ]] && ! usb_check_access "${usb_printers[@]}"; then
+    usb_warn "If this is a new printer model, run the installer with --usb to set its permissions."
+    usb_problems=1
+  fi
 fi
 
 cd "$install_dir"
 compose_files=()
 if [[ -f "$usb_override" ]]; then
   compose_files=(-f compose.yaml -f "$usb_override")
-  if [[ "$usb" != true ]]; then
-    printf 'Using the existing %s. Run with --usb to refresh the printer list.\n' "$usb_override"
-  fi
 fi
 # Let Compose resolve the tag so existing .env settings and environment overrides apply.
 "${compose[@]}" "${compose_files[@]}" pull
-if [[ "$usb" == true ]]; then
+if [[ "$usb" == true || "$usb_configured" == true ]]; then
   # Recreate the containers so the new device mapping takes effect.
   if ! usb_apply "$install_dir" force "${compose[@]}"; then
     printf 'Tusj could not be started with the USB mapping; see the messages above.\n' >&2
     exit 1
   fi
 else
-  "${compose[@]}" "${compose_files[@]}" up -d
+  # podman-compose can't replace existing containers with "up -d" (name conflicts), so remove
+  # them first. Docker Compose recreates what changed by itself.
+  if [[ "$upgrade" == true && "$selected_runtime" == Podman ]]; then
+    "${compose[@]}" down ||
+      printf "Warning: 'down' failed; trying to start the containers anyway.\n" >&2
+  fi
+  "${compose[@]}" up -d
 fi
 
 # Start Tusj again after a reboot or power cut.
@@ -358,4 +404,6 @@ if [[ "$usb" == true ]]; then
   else
     printf 'In Tusj, add the printer with the connection shown above, e.g. usb://0x04f9:0x2042.\n'
   fi
+elif ((usb_problems)); then
+  printf 'The USB printer mapping needs attention (see the warnings above).\n'
 fi

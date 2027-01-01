@@ -12,7 +12,7 @@ Then add the printer in Tusj with the connection the installer printed, for exam
 ## What `--usb` does
 
 1. **Scans** `/sys/bus/usb/devices` (falling back to `lsusb`) for Brother (`04f9`) devices whose name is a `QL-…` model and, from sysfs, that expose a USB *printer* interface. P-touch printers, other vendors and a QL stuck in Editor Lite mode are ignored (the last one is reported).
-2. **Writes `compose.usb.yaml`** in the install directory, mapping each printer's node, e.g. `/dev/bus/usb/001/005`, to the *same path* in the backend container. `compose.yaml` is untouched. The file is rewritten from scratch on every run and deleted when no printer is found, so old paths never linger. The installer then runs Compose with `-f compose.yaml -f compose.usb.yaml` for `pull` and `up -d`. A later plain `install.sh` (without `--usb`) keeps using an existing `compose.usb.yaml`.
+2. **Writes `compose.usb.yaml`** in the install directory, mapping each printer's node, e.g. `/dev/bus/usb/001/005`, to the *same path* in the backend container. `compose.yaml` is untouched. The file is rewritten from scratch on every run and deleted when no printer is found, so old paths never linger. The installer then runs Compose with `-f compose.yaml -f compose.usb.yaml` for `pull` and `up -d`. A later plain `install.sh` (without `--usb`) refreshes the mapping (see "Updating").
 3. **Sets permissions** (see below).
 4. **Installs a small boot unit** (see "Reboots").
 
@@ -44,6 +44,23 @@ Everything needing root is announced ("Installing … (needs root)") and runs th
 
 Connect it, switch it on and rerun `install.sh --usb`. The whole mapping is regenerated and the backend container is recreated (a few seconds of downtime).
 
+## Updating
+
+Run the normal install command, without `--usb`. If the installation was set up with `--usb`, the installer scans again, maps the printers where they are now and recreates the containers. Permissions and the boot unit are left as they are, so no `sudo` is needed. `config.yaml`, designs, print history and an image tag in `.env` are kept. The new images are pulled first, so a failed download leaves the running containers alone.
+
+Installers before 0.5.1 reused the old device path without checking it. The piped `curl` command always uses the newest installer, so no extra step is needed.
+
+**Check the mapping** in the install directory. The path from the scan must match the one in `compose.usb.yaml`:
+
+```bash
+./tusj-usb.sh scan
+cat compose.usb.yaml
+```
+
+Then use **Test connection** on the printer in Tusj, or print a label.
+
+**A printer was off or has moved.** The installer warns when it finds fewer printers than before and starts Tusj without the missing ones. The printer stays in Tusj's settings. Switch it on and run the install command again. Use `--usb` for a printer model you haven't connected before, since it may need a new permission rule.
+
 ## Reboots
 
 Linux renumbers USB devices at boot, so `/dev/bus/usb/001/005` may become `001/006`. Containers hold the path they were created with, so they must be recreated when it changes. To handle this without a daemon, `--usb` installs a one-shot unit, `tusj-usb.service`, that runs `<install dir>/tusj-usb.sh refresh` after `podman-restart.service` (or `docker.service`) has started the containers:
@@ -53,7 +70,7 @@ Linux renumbers USB devices at boot, so `/dev/bus/usb/001/005` may become `001/0
 3. **Unchanged:** it does nothing, and the runtime's own restart handling stays in charge. **Changed (or marker missing):** it runs `compose down` then `compose up -d`. Removing first avoids podman-compose name conflicts. Your `config.yaml`, templates, plugins and `prints/` are bind mounts and are not touched.
 4. A failing `down`/`up` makes the unit fail and removes the marker, so the next run retries (`systemctl status tusj-usb.service`).
 
-**Restart policy.** `compose.yaml` uses `restart: always` for both containers. Rootless Podman's `podman-restart.service` starts at boot only containers with the `always` policy; with `unless-stopped` they stayed stopped after a reboot even though the USB refresh found nothing to change. Docker and rootful Podman behave the same with either policy. A side effect: containers you stopped manually before a shutdown also start again after the reboot. If you stop Tusj deliberately, use `compose down`. Containers created by an older version keep the old policy until they are recreated, so rerun `install.sh --usb` once after updating.
+**Restart policy.** `compose.yaml` uses `restart: always` for both containers. Rootless Podman's `podman-restart.service` starts at boot only containers with the `always` policy; with `unless-stopped` they stayed stopped after a reboot even though the USB refresh found nothing to change. Docker and rootful Podman behave the same with either policy. A side effect: containers you stopped manually before a shutdown also start again after the reboot. If you stop Tusj deliberately, use `compose down`. Containers created by an older version keep the old policy until they are recreated, which updating with the installer does.
 
 Design notes: the unit is `Type=oneshot` with `RemainAfterExit=yes`. Under systemd, Podman is started through `systemd-run --scope`, so conmon and the rootless network helpers live in their own scope instead of the unit's cgroup. A oneshot unit's cgroup is cleaned up when the unit finishes, which killed conmon and left ports 8000/8080 refusing connections. `KillMode=process` is set as a second safety net, not as the fix; `podman-restart.service` is left enabled. The `--usb` installer run uses the same recreate step, so rerunning it applies a new mapping once.
 
@@ -84,4 +101,4 @@ The automated tests (`backend/tests/test_installer_usb.py`) mock sysfs and the c
 2. One QL connected: the printer is listed, `compose.usb.yaml` has its node, a test label prints with `usb://0x04f9:0x<pid>`.
 3. Two printers: both listed and both print. Unplug one and rerun: its mapping disappears.
 4. `sudo reboot`: after boot, `compose.usb.yaml` has the current device number and printing still works (check `tusj-usb.service`).
-5. Plain `install.sh` (no `--usb`) on the same machine keeps USB working.
+5. Plain `install.sh` (no `--usb`) on the same machine keeps USB working, also after the printer was unplugged and reconnected first.

@@ -243,6 +243,75 @@ def test_rerun_replaces_stale_mappings_and_keeps_udev_rules(env):
     assert not env.override.exists()
 
 
+def compose_calls(env, runtime):
+    return [c for c in env.calls() if c.startswith(f"{runtime} compose")]
+
+
+@pytest.mark.parametrize("runtime", ["podman", "docker"])
+def test_upgrade_without_usb_flag_follows_a_moved_printer(env, runtime):
+    env.device(1, 5)
+    env.run(f"--{runtime}", "--usb")
+    (env.install_dir / "config.yaml").write_text("printers: [mine]\n")
+    env.clear_devices()
+    env.device(1, 9)
+    env.log.write_text("")
+    r = env.run(f"--{runtime}")
+    assert r.returncode == 0, r.stderr
+    assert "001/009" in env.override.read_text() and "001/005" not in env.override.read_text()
+    assert compose_calls(env, runtime) == [
+        f"{runtime} compose -f compose.yaml -f compose.usb.yaml {step}" for step in ("pull", "down", "up -d")
+    ]
+    assert (env.install_dir / ".compose.usb.applied").read_text() == env.override.read_text()
+    assert (env.install_dir / "config.yaml").read_text() == "printers: [mine]\n"
+    assert not any(c.startswith("udevadm") for c in env.calls())  # nothing that needs sudo
+
+
+def test_upgrade_with_printer_off_starts_and_recovers(env):
+    env.device(1, 5)
+    env.run("--podman", "--usb")
+    env.clear_devices()
+    r = env.run("--podman")
+    assert r.returncode == 0, r.stderr
+    assert "Found 0 USB printer(s); 1 mapped before" in r.stderr
+    assert not env.override.exists()  # a missing device node would stop the container
+    env.device(1, 6)
+    r = env.run("--podman")
+    assert r.returncode == 0, r.stderr
+    assert "001/006" in env.override.read_text()
+
+
+def test_upgrade_warns_when_one_of_two_printers_is_missing(env):
+    env.device(1, 5)
+    env.device(1, 7, pid="209d", product="QL-820NWB")
+    env.run("--docker", "--usb")
+    env.clear_devices()
+    env.device(1, 5)
+    r = env.run("--docker")
+    assert r.returncode == 0, r.stderr
+    assert "Found 1 USB printer(s); 2 mapped before" in r.stderr
+    assert "001/005" in env.override.read_text() and "001/007" not in env.override.read_text()
+
+
+@pytest.mark.parametrize("runtime, steps", [("podman", ["pull", "down", "up -d"]), ("docker", ["pull", "up -d"])])
+def test_upgrade_without_usb_printers_replaces_containers(env, runtime, steps):
+    env.device(1, 5)  # connected, but never set up with --usb
+    env.run(f"--{runtime}")
+    env.log.write_text("")
+    r = env.run(f"--{runtime}")
+    assert r.returncode == 0, r.stderr
+    assert compose_calls(env, runtime) == [f"{runtime} compose {step}" for step in steps]
+    assert not env.override.exists()
+    assert not (env.install_dir / ".compose.usb.applied").exists()
+
+
+def test_failed_pull_leaves_running_containers_alone(env):
+    env.run("--podman")
+    env.log.write_text("")
+    r = env.run("--podman", MOCK_FAIL="pull")
+    assert r.returncode != 0
+    assert compose_calls(env, "podman") == ["podman compose pull"]
+
+
 def test_rerun_without_usb_keeps_using_override(env):
     env.device(1, 5)
     env.run("--podman", "--usb")
