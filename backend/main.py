@@ -11,6 +11,7 @@ import logging
 import os
 import yaml
 
+import barcodes
 import design as designs
 import printers
 from auth import BearerAuth, token_digest, token_scope
@@ -369,7 +370,8 @@ def designs_meta():
     media.append({**designs.media_info(Media.from_label(designs.REFERENCE_MEDIA)), "id": designs.ADAPTIVE_MEDIA,
                   "adaptive": True})
     return {"media": media, "sources": sources, "field_types": list(designs.FIELD_TYPES),
-            "element_types": list(designs.ELEMENT_TYPES), "frames": designs.frame_info()}
+            "element_types": list(designs.ELEMENT_TYPES), "frames": designs.frame_info(),
+            "barcodes": [{"id": k, "example": f["example"]} for k, f in barcodes.FORMATS.items()]}
 
 
 @app.get("/designs/sources/{source_id}/search")
@@ -424,8 +426,10 @@ def preview_design(req: DesignPreview, lang: str | None = None, as_designed: boo
     design = _draft(req.design)
     adaptive = designs.is_adaptive(design)
     media = Media.from_label(req.media) if adaptive and req.media else designs.drawn_on(design)
-    values = _designs_plugin().values_for(design, req.values, lang, sample=req.sample)
-    image = designs.render(design, values, media, lang, turn=not as_designed, as_drawn=as_designed)
+    plugin = _designs_plugin()
+    values = plugin.values_for(design, req.values, lang, sample=req.sample)
+    image = designs.render(design, values, media, lang, turn=not as_designed, as_drawn=as_designed,
+                           sampled=plugin.sampled(design, req.values))
     buf = io.BytesIO()
     image.save(buf, format="PNG")
     along = image.width if as_designed and design["orientation"] == "landscape" else image.height

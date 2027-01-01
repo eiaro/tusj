@@ -98,11 +98,12 @@ Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here t
   <img src="docs/images/editor.png" alt="The label editor: an InvenTree part label with a QR code, name, IPN and description on the canvas, the Data panel on the left listing part variables with sample values, and label settings on the right" width="760">
 </p>
 
-- **Place things in mm** on a label of a fixed size — text, QR codes, icons ([Material Design Icons](https://pictogrammers.com/library/mdi/) or emoji), boxes, lines and a decorative frame that follows the edge of the label. Drag to move, handles to resize, with snapping, undo and keyboard shortcuts.
+- **Place things in mm** on a label of a fixed size — text, QR codes, barcodes, icons ([Material Design Icons](https://pictogrammers.com/library/mdi/) or emoji), boxes, lines and a decorative frame that follows the edge of the label. Drag to move, handles to resize, with snapping, undo and keyboard shortcuts.
 - **What you see is what prints:** the label on the screen is drawn by the backend with the same code that prints it.
 - **Data:** add fields that are filled in when printing (text, dates with presets, choices, allergens), and pick a data source such as an InvenTree part. Drag a field or a variable onto the label from the **Data** panel; search for a real part to see the label with real data.
 - **Endless or die-cut labels**, across or along the tape, text per language.
-- **Fit any tape.** Choose *Any endless tape* as the label size, and one design works on 12–102 mm: it is drawn at 62 mm and scaled when printing. The length follows the content – long text wraps and moves what is below it down, and empty fields leave no gap. *How it prints* shows the result on each tape. QR codes are scaled too, so check that they are large enough on narrow tape.
+- **Fit any tape.** Choose *Any endless tape* as the label size, and one design works on 12–102 mm: it is drawn at 62 mm and scaled when printing. The length follows the content – long text wraps and moves what is below it down, and empty fields leave no gap. *How it prints* shows the result on each tape. QR codes and barcodes are scaled too, so check that they are large enough on narrow tape.
+- **Barcodes:** Code 128, EAN-13 and EAN-8, with fixed content or from a field or data source. EAN numbers must have all digits and a correct check digit. A barcode that isn't valid, or has too little room for bars that scan, gives an error and is not printed. The narrowest bar is at least 0.17 mm; for goods that will be scanned in shops, make an EAN-13 at least 39 mm wide, which gives the standard size.
 - **Publish**, and the label appears on the start page. Designs are saved as JSON in `designs/`.
 
 The labels that come with Tusj – **Premade food**, **Spice jar**, **Freezer bag** and the InvenTree designs – are added to `designs/` the first time a version with them starts. Open one in the editor to change it. Updates keep your edits and don't bring back designs you deleted. Premade food and Spice jar fit any endless tape; the others are made for 62 mm.
@@ -248,7 +249,7 @@ The tests never touch your `config.yaml` or a real printer.
 
 **Alpha** — it works, but expect rough edges. Known gaps:
 
-- The label editor is new and made for a computer, not the phone. Barcodes and images aren't in it yet.
+- The label editor is new and made for a computer, not the phone. Images aren't in it yet.
 - Die-cut labels only work with designs from the label editor, and narrow tape (12 mm) would look better with rotated text.
 - The optional shared token grants the same access to every client. It can cover everything or only MCP.
 

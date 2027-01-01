@@ -1,5 +1,5 @@
 <script>
-  // Label editor: place text, QR codes, icons and boxes on a label of a fixed size, then publish
+  // Label editor: place text, QR codes, barcodes, icons and boxes on a label of a fixed size, then publish
   // it as a label type. The picture on the canvas is drawn by the backend with the same code
   // that prints, so it is exactly what comes out; the outlines on top are only for editing.
   // A design whose length follows the content is shown there as it is drawn, with the printed
@@ -328,6 +328,7 @@
     const el = {
       text: { ...base, type: 'text', w, h: 8, text: t('editor.add.sampleText'), size: 14, bold: false, align: 'left', valign: 'top', ...textFit(14) },
       qr: { ...base, type: 'qr', w: 20, h: 20, data: source ? `{${source.key}.barcode}` : 'https://' },
+      barcode: { ...base, type: 'barcode', w: Math.max(MIN_SIZE, Math.min(40, frame.w - 2 * at)), h: 12, format: 'code128', data: barcodeExample('code128'), show_text: true },
       symbol: { ...base, type: 'symbol', w: 10, h: 10, value: 'mdi:star' },
       rect: { ...base, type: 'rect', w, h: 10, stroke: 0.5, radius: 1, fill: false },
       line: { ...base, type: 'rect', w, h: 0.4, stroke: 0, radius: 0, fill: true },
@@ -361,7 +362,7 @@
       if (el.text && typeof el.text === 'object') for (const lang of Object.keys(el.text)) el.text[lang] = join(el.text[lang])
       else el.text = join(el.text)
     } else if (el.type in contentKey) {
-      el[contentKey[el.type]] = token // a QR code or icon shows one thing
+      el[contentKey[el.type]] = token // a code or icon shows one thing
     }
     selectedId = el.id
   }
@@ -554,7 +555,15 @@
       : (el.text[i18n.locale] ?? Object.values(el.text)[0] ?? '')
   }
 
-  const contentKey = { qr: 'data', symbol: 'value' }
+  const contentKey = { qr: 'data', barcode: 'data', symbol: 'value' }
+
+  const barcodeExample = (format) => meta?.barcodes?.find((b) => b.id === format)?.example ?? ''
+
+  function setBarcodeFormat(el, format) {
+    // Placeholder content from the old format is rarely valid in the new one.
+    if (el.data === barcodeExample(el.format)) el.data = barcodeExample(format)
+    el.format = format
+  }
 
   // Placeholders an element uses that nothing fills in: printed as typed, so warn about them.
   function unknownPlaceholders(el) {
@@ -601,7 +610,7 @@
   {:else}
     <section class="stage">
       <div class="toolbar" role="toolbar">
-        {#each ['text', 'qr', 'symbol', 'rect', 'line', 'frame'] as kind}
+        {#each ['text', 'qr', 'barcode', 'symbol', 'rect', 'line', 'frame'] as kind}
           <button type="button" onclick={() => add(kind)}>+ {t(`editor.add.${kind}`)}</button>
         {/each}
         <span class="spacer"></span>
@@ -760,6 +769,14 @@
             <label>{t('editor.props.minSize')}<input type="number" min="4" max={selected.size} step="0.5" bind:value={selected.min_size} /></label>
             <p class="muted small">{t('editor.props.minSizeHint')}</p>
           {/if}
+        {:else if selected.type === 'barcode'}
+          <label>{t('editor.props.barcodeFormat')}
+            <select value={selected.format} onchange={(e) => setBarcodeFormat(selected, e.currentTarget.value)}>
+              {#each meta?.barcodes ?? [] as b (b.id)}<option value={b.id}>{t(`editor.barcodes.${b.id}`)}</option>{/each}
+            </select>
+          </label>
+          <p class="muted small">{t(`editor.props.barcodeHint.${selected.format}`)}</p>
+          <label class="check"><input type="checkbox" bind:checked={selected.show_text} /> {t('editor.props.showText')}</label>
         {:else if selected.type === 'rect'}
           <div class="grid2">
             <label>{t('editor.props.stroke')}<input type="number" min="0" max="20" step="0.1" bind:value={selected.stroke} /></label>
