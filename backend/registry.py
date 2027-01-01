@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from builtin_plugins.templates import MOVED_TO_DESIGNS
 from i18n import AppError
 from plugin_api import DataSource, LabelType, Plugin
 
@@ -133,7 +134,18 @@ class Registry:
                 entry.error = _describe(e)
         return out
 
+    def current_id(self, full_id: str) -> str:
+        """The id a label type has now. templates.premade_food and templates.spice_jar became
+        designs; the old ids keep working for the API, MCP and print history."""
+        plugin_id, _, name = full_id.partition(".")
+        if plugin_id == "templates" and name in MOVED_TO_DESIGNS:
+            ids = {lt_id for lt_id, _, _ in self.label_types()}
+            if full_id not in ids and f"designs.{name}" in ids:
+                return f"designs.{name}"
+        return full_id
+
     def label_type(self, full_id: str) -> tuple[PluginEntry, LabelType]:
+        full_id = self.current_id(full_id)
         for lt_id, entry, lt in self.label_types():
             if lt_id == full_id:
                 return entry, lt

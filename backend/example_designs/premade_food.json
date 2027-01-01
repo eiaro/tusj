@@ -1,0 +1,26 @@
+{
+  "name": {"en": "Premade Food", "nb": "Ferdigmat"},
+  "icon": "🍲",
+  "media": "endless",
+  "length_mm": 26,
+  "orientation": "portrait",
+  "auto_length": true,
+  "source": null,
+  "fields": [
+    {"id": "title", "type": "text", "label": {"en": "Title", "nb": "Tittel"}, "required": true},
+    {"id": "made", "type": "date", "label": {"en": "Made", "nb": "Laget"}, "required": false, "default": "today"},
+    {"id": "expires", "type": "date-presets", "label": {"en": "Expires", "nb": "Holdbar til"}, "required": true,
+     "presets": ["+3d", "+1w", "+2w", "+1m"]},
+    {"id": "allergens", "type": "allergens", "label": {"en": "Allergens", "nb": "Allergener"}, "required": false}
+  ],
+  "elements": [
+    {"id": "title", "type": "text", "x": 2, "y": 2, "w": 54.9, "h": 9.5, "text": "{title}", "size": 23, "min_size": 11.5,
+     "bold": true, "align": "left", "valign": "middle", "fit": "grow"},
+    {"id": "made", "type": "text", "x": 2, "y": 11.9, "w": 54.9, "h": 4, "size": 9.6, "min_size": 9.6, "bold": false,
+     "text": {"en": "Made: {made}", "nb": "Laget: {made}"}, "align": "left", "valign": "top", "fit": "grow"},
+    {"id": "expires", "type": "text", "x": 2, "y": 16.1, "w": 54.9, "h": 4, "size": 9.6, "min_size": 9.6, "bold": false,
+     "text": {"en": "Expires: {expires}", "nb": "Holdbar til: {expires}"}, "align": "left", "valign": "top", "fit": "grow"},
+    {"id": "allergens", "type": "text", "x": 2, "y": 20.3, "w": 54.9, "h": 3.7, "size": 8.6, "min_size": 8.6, "bold": true,
+     "text": {"en": "Allergens: {allergens}", "nb": "Allergener: {allergens}"}, "align": "left", "valign": "top", "fit": "grow"}
+  ]
+}

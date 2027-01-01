@@ -47,8 +47,8 @@ def test_file_printer_names_copies(client, prints_dir):
     assert png.name.endswith("_quick-label-text_x4.png")
 
 
-def test_job_log(client, sent_jobs, monkeypatch):
-    client.post("/print/templates.spice_jar?lang=nb", json={"name": "Spisskummen"})
+def test_job_log(shipped_designs, client, sent_jobs, monkeypatch):
+    client.post("/print/designs.spice_jar?lang=nb", json={"name": "Spisskummen"})
     client.post("/print/quick_label.text?copies=2", json={"title": "Batteries"})
 
     def refuse(printer, job):
@@ -63,7 +63,7 @@ def test_job_log(client, sent_jobs, monkeypatch):
     log = client.get("/jobs").json()
     assert [j["id"] for j in log] == [3, 2, 1]  # newest first
     failed, copies, first = log
-    assert first["label_type"] == "templates.spice_jar"
+    assert first["label_type"] == "designs.spice_jar"
     assert first["label_name"] == {"en": "Spice Jar", "nb": "Krydderglass"}
     assert first["values"] == {"name": "Spisskummen"} and first["lang"] == "nb"
     assert first["status"] == "sent" and first["error"] is None and first["printer"] == "default"

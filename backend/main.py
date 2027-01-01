@@ -14,6 +14,7 @@ import yaml
 import design as designs
 import printers
 from auth import BearerAuth, token_digest, token_scope
+from builtin_plugins import templates
 from discovery import default_subnet, scan
 from jobs import JobLog
 from i18n import LANGUAGES, AppError, localized, normalize_language
@@ -39,7 +40,7 @@ async def lifespan(app: FastAPI):
     app.state.token_digest = token_digest(config)
     app.state.token_scope = token_scope(config)
     jobs.initialize()
-    designs.add_examples()
+    add_shipped_designs(config)
     registry.load()
     registry.configure(config.get("plugins"))
     mcp = config.get("mcp")
@@ -106,6 +107,28 @@ def edit_config():
         config = load_config()
         yield config
         save_config(config)
+
+
+def add_shipped_designs(config: dict):
+    """Add designs that are new in this version. Premade food and spice jar used to be YAML
+    templates: nothing changes for those if YAML templates or the label editor is switched off,
+    or if you changed the file. The new ones keep printing on the printer used before."""
+    plugins_config = config.get("plugins") or {}
+    off = not all((plugins_config.get(p) or {}).get("enabled", True) for p in ("templates", "designs"))
+    added = designs.add_examples(skip=set(templates.MOVED_TO_DESIGNS) if off else templates.plugin.changed())
+    wanted = {}
+    if config["printers"]:
+        for name in templates.MOVED_TO_DESIGNS.keys() & set(added):
+            old = printers.resolve(config, plugin_id="templates", label_type_id=f"templates.{name}")
+            new = printers.resolve(config, plugin_id="designs", label_type_id=f"designs.{name}")
+            if old["id"] != new["id"]:
+                wanted[f"designs.{name}"] = old["id"]
+    if wanted:
+        try:
+            with edit_config() as current:
+                current["label_printers"] = {**printers.label_defaults(current), **wanted}
+        except AppError as e:
+            logger.error("Could not keep the default printer for %s: %s", ", ".join(wanted), e.message)
 
 
 @app.get("/languages")
@@ -232,6 +255,7 @@ class LabelPrinterUpdate(BaseModel):
 @app.put("/label-types/{label_type_id}/printer")
 def set_label_printer(label_type_id: str, update: LabelPrinterUpdate):
     registry.label_type(label_type_id)
+    label_type_id = registry.current_id(label_type_id)
     with edit_config() as config:
         defaults = printers.label_defaults(config)
         if update.printer is None:
@@ -253,6 +277,7 @@ def search_label_type(label_type_id: str, field_id: str, q: str = "", lang: str 
 
 
 def render_label(label_type_id: str, values: dict, lang: str, printer_id: str | None):
+    label_type_id = registry.current_id(label_type_id)
     entry, lt = registry.label_type(label_type_id)
     printer = printers.resolve(load_config(), printer_id, entry.id, label_type_id=label_type_id)
     media = Media.from_label(printer["media"])
@@ -290,6 +315,7 @@ def _finish_job(job_id: int, **outcome) -> bool:
 def do_print(label_type_id: str, values: dict, lang: str, printer: str | None, copies: int) -> dict:
     if not 1 <= copies <= MAX_COPIES:
         raise AppError(400, "invalid_copies", f"Copies must be between 1 and {MAX_COPIES}", max=MAX_COPIES)
+    label_type_id = registry.current_id(label_type_id)
     lt, printer_cfg, _, image = render_label(label_type_id, values, lang, printer)
     job_id = jobs.begin(label_type=label_type_id, label_name=lt.name, values=lt.history_values(values),
                         lang=lang, printer=printer_cfg["id"], copies=copies)
@@ -532,6 +558,8 @@ def update_plugin(plugin_id: str, update: PluginUpdate):
                 else:
                     cfg.pop("printer", None)
 
+        # Designs that were held back while a plugin was off can be added now.
+        add_shipped_designs(config)
         registry.configure(config["plugins"])
         return _plugin_info(registry.get(plugin_id), config)
 

@@ -11,11 +11,25 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 - Label editor: **How it prints** shows such a design on the tape you choose, with sample content, required fields only or lots of text.
 - Label editor: add a **Frame** – simple, double or ornate, the same as on the kitchen labels. It follows the edge of the label on every size and length.
 
-Existing designs and the kitchen labels print as before.
+### Changed
+
+- **Premade food** and **Spice jar** are now designs in the label editor, so you can change them there. The form and the content are the same; lines are spaced slightly wider, so the labels are a little longer. They are listed with the other designs on the start page.
+- The **Kitchen templates** plugin is now called **YAML templates** and is only for your own YAML files. See [templates/README.md](templates/README.md).
+- An unknown allergen ID sent through the API or MCP now gives an error. It used to be printed as it was.
+
+Other existing designs print as before.
 
 ### Upgrading
 
-No changes are needed. If you go back to an earlier version, designs that use this may not be shown; the files are kept.
+No changes are needed. When the new version starts:
+
+- If you never changed `templates/premade_food.yaml` and `templates/spice_jar.yaml`, the new designs take over. The old files are ignored and can be deleted.
+- If you changed one of them, it keeps working as it is, and the new design is not added. To switch, delete the file and restart.
+- Your own YAML templates keep working.
+- The labels keep the default printer they had. The IDs `templates.premade_food` and `templates.spice_jar` still work in the API, MCP and **Print again**; the new ones are `designs.premade_food` and `designs.spice_jar`. `/label-types`, MCP and the print history show the new IDs.
+- If **Kitchen templates** is switched off, the new designs are not added until you switch it on. If **Label editor** is switched off, the YAML files stay in use.
+
+If you go back to an earlier version, the new designs may not be shown; the files are kept. The YAML files are used again if they are still in `templates/`.
 
 ## [0.5.2] - 2027-01-01
 
