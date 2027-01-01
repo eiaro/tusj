@@ -343,7 +343,7 @@ def designs_meta():
     media.append({**designs.media_info(Media.from_label(designs.REFERENCE_MEDIA)), "id": designs.ADAPTIVE_MEDIA,
                   "adaptive": True})
     return {"media": media, "sources": sources, "field_types": list(designs.FIELD_TYPES),
-            "element_types": list(designs.ELEMENT_TYPES)}
+            "element_types": list(designs.ELEMENT_TYPES), "frames": designs.frame_info()}
 
 
 @app.get("/designs/sources/{source_id}/search")

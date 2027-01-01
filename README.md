@@ -98,7 +98,7 @@ Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here t
   <img src="docs/images/editor.png" alt="The label editor: an InvenTree part label with a QR code, name, IPN and description on the canvas, the Data panel on the left listing part variables with sample values, and label settings on the right" width="760">
 </p>
 
-- **Place things in mm** on a label of a fixed size — text, QR codes, icons ([Material Design Icons](https://pictogrammers.com/library/mdi/) or emoji), boxes and lines. Drag to move, handles to resize, with snapping, undo and keyboard shortcuts.
+- **Place things in mm** on a label of a fixed size — text, QR codes, icons ([Material Design Icons](https://pictogrammers.com/library/mdi/) or emoji), boxes, lines and a decorative frame that follows the edge of the label. Drag to move, handles to resize, with snapping, undo and keyboard shortcuts.
 - **What you see is what prints:** the label on the screen is drawn by the backend with the same code that prints it.
 - **Data:** add fields that are filled in when printing (text, dates with presets, choices, allergens), and pick a data source such as an InvenTree part. Drag a field or a variable onto the label from the **Data** panel; search for a real part to see the label with real data.
 - **Endless or die-cut labels**, across or along the tape, text per language.

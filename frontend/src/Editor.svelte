@@ -70,6 +70,17 @@
 
   const tapes = $derived(mediaChoices.filter((m) => m.endless && !m.adaptive))
 
+  // A frame follows the edges of the label, so it has no position. It and boxes hold no data.
+  const frameElement = $derived(design?.elements.find((e) => e.type === 'frame') ?? null)
+  const holdsData = (el) => el.type !== 'rect' && el.type !== 'frame'
+  // Room the frame takes along the edges, in mm: made for 62 mm and scaled with the tape.
+  const framePadding = $derived.by(() => {
+    const style = meta?.frames?.find((f) => f.id === frameElement?.style)
+    const reference = meta?.media.find((m) => m.adaptive)?.printable_mm
+    return style && media && reference ? (style.padding_mm * media.printable_mm) / reference : 0
+  })
+  const margin = $derived(Math.ceil(framePadding / SNAP) * SNAP) // where new elements may start
+
   function mediaLabel(m) {
     if (m.adaptive) return t('editor.design.anyEndless')
     return m.endless
@@ -305,8 +316,15 @@
   const uid = () => `e${Date.now().toString(36)}${(counter++).toString(36)}`
 
   function add(kind) {
-    const w = Math.min(30, frame.w - 4)
-    const base = { id: uid(), x: 2, y: 2 }
+    if (kind === 'frame') {
+      // One is enough: select it if it is there. First in the list, so it is drawn behind the rest.
+      if (!frameElement) design.elements.unshift({ id: uid(), type: 'frame', style: 'simple' })
+      selectedId = frameElement.id
+      return
+    }
+    const at = Math.max(2, margin)
+    const w = Math.max(MIN_SIZE, Math.min(30, frame.w - 2 * at))
+    const base = { id: uid(), x: at, y: at }
     const el = {
       text: { ...base, type: 'text', w, h: 8, text: t('editor.add.sampleText'), size: 14, bold: false, align: 'left', valign: 'top', ...textFit(14) },
       qr: { ...base, type: 'qr', w: 20, h: 20, data: source ? `{${source.key}.barcode}` : 'https://' },
@@ -351,7 +369,7 @@
   // Click in the data panel: into the field being edited, else the selected element, else a new
   // element below the others.
   function useData(key) {
-    if (selected && selected.type !== 'rect') {
+    if (selected && holdsData(selected)) {
       if (target && document.contains(target.node)) insert(key)
       else appendTo(selected, key)
       return
@@ -363,11 +381,12 @@
   // The first place (top to bottom, left to right) where a w × h mm box overlaps nothing but
   // boxes and lines (often a frame round the whole label); the middle if the label is full.
   function freeSpot(w, h) {
-    const others = design.elements.filter((e) => e.type !== 'rect')
+    const others = design.elements.filter(holdsData)
     const free = (x, y, bw) => others.every((e) => x + bw <= e.x || x >= e.x + e.w || y + h <= e.y || y >= e.y + e.h)
+    const edge = Math.max(1, margin)
     for (const bw of [w, w / 2]) { // a narrower box (text shrinks to fit) before giving up
-      for (let y = 1; y + h <= frame.h - 1; y += SNAP) {
-        for (let x = 1; x + bw <= frame.w - 1; x += SNAP) {
+      for (let y = edge; y + h <= frame.h - edge; y += SNAP) {
+        for (let x = edge; x + bw <= frame.w - edge; x += SNAP) {
           if (free(x, y, bw)) return { x, y, w: bw }
         }
       }
@@ -394,7 +413,7 @@
     const x = (e.clientX - rect.left) / zoom
     const y = (e.clientY - rect.top) / zoom
     // Dropped on a text element (topmost first): add to it. Elsewhere: a new element there.
-    const hit = design.elements.findLast((el) => el.type !== 'rect' && x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h)
+    const hit = design.elements.findLast((el) => holdsData(el) && x >= el.x && x <= el.x + el.w && y >= el.y && y <= el.y + el.h)
     if (hit) appendTo(hit, key)
     else dataElement(key, x, y)
   }
@@ -405,6 +424,7 @@
   }
 
   function duplicateSelected() {
+    if (selected.type === 'frame') return
     const copy = { ...structuredClone($state.snapshot(selected)), id: uid() }
     copy.x += 2
     copy.y += 2
@@ -494,7 +514,7 @@
       removeSelected()
     } else if (e.key === 'Escape') {
       selectedId = null
-    } else if (e.key.startsWith('Arrow')) {
+    } else if (e.key.startsWith('Arrow') && selected.type !== 'frame') {
       e.preventDefault()
       const step = e.shiftKey ? 2 : SNAP
       if (e.key === 'ArrowLeft') selected.x = round(selected.x - step)
@@ -581,7 +601,7 @@
   {:else}
     <section class="stage">
       <div class="toolbar" role="toolbar">
-        {#each ['text', 'qr', 'symbol', 'rect', 'line'] as kind}
+        {#each ['text', 'qr', 'symbol', 'rect', 'line', 'frame'] as kind}
           <button type="button" onclick={() => add(kind)}>+ {t(`editor.add.${kind}`)}</button>
         {/each}
         <span class="spacer"></span>
@@ -596,7 +616,17 @@
              onpointerdown={() => (selectedId = null)}
              ondragover={dragOver} ondragleave={() => (dropping = false)} ondrop={drop}>
           {#if previewUrl}<img src={previewUrl} alt={t('preview.alt')} draggable="false" />{/if}
-          {#each design.elements as el (el.id)}
+          {#if frameElement}
+            <!-- Only the edges can be clicked, so the frame is never in the way of the rest. -->
+            <div class="frame" class:selected={frameElement.id === selectedId}
+                 style:--edge="{Math.max(framePadding * zoom, 8)}px">
+              {#each ['top', 'right', 'bottom', 'left'] as side}
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <span class={side} onpointerdown={(e) => { e.stopPropagation(); selectedId = frameElement.id }}></span>
+              {/each}
+            </div>
+          {/if}
+          {#each design.elements.filter((e) => e.type !== 'frame') as el (el.id)}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="box" class:selected={el.id === selectedId} class:unknown={unknownPlaceholders(el).length > 0}
                  style:left="{el.x * zoom}px" style:top="{el.y * zoom}px"
@@ -696,7 +726,7 @@
           <p class="warn">{t('editor.placeholders.unknown', { names: unknown.map((k) => `{${k}}`).join(', ') })}</p>
         {/if}
 
-        {#if selected.type !== 'rect'}
+        {#if holdsData(selected)}
           <div class="chips-head">{t('editor.placeholders.heading')}</div>
           <div class="placeholders">
             {#each placeholders as p (p.key)}
@@ -736,18 +766,29 @@
             <label>{t('editor.props.radius')}<input type="number" min="0" max="50" step="0.5" bind:value={selected.radius} /></label>
           </div>
           <label class="check"><input type="checkbox" bind:checked={selected.fill} /> {t('editor.props.fill')}</label>
+        {:else if selected.type === 'frame'}
+          <label>{t('editor.props.frameStyle')}
+            <select bind:value={selected.style}>
+              {#each meta?.frames ?? [] as f (f.id)}<option value={f.id}>{t(`editor.frames.${f.id}`)}</option>{/each}
+            </select>
+          </label>
+          <p class="muted small">{t('editor.props.frameHint')}</p>
         {/if}
 
-        <div class="grid4">
-          {#each ['x', 'y', 'w', 'h'] as k}
-            <label>{t(`editor.props.${k}`)}<input type="number" step="0.5" bind:value={selected[k]} /></label>
-          {/each}
-        </div>
+        {#if selected.type !== 'frame'}
+          <div class="grid4">
+            {#each ['x', 'y', 'w', 'h'] as k}
+              <label>{t(`editor.props.${k}`)}<input type="number" step="0.5" bind:value={selected[k]} /></label>
+            {/each}
+          </div>
+        {/if}
 
         <div class="actions-row">
-          <button type="button" onclick={() => move(1)}>{t('editor.props.forward')}</button>
-          <button type="button" onclick={() => move(-1)}>{t('editor.props.backward')}</button>
-          <button type="button" onclick={duplicateSelected}>{t('editor.props.duplicate')}</button>
+          {#if selected.type !== 'frame'}
+            <button type="button" onclick={() => move(1)}>{t('editor.props.forward')}</button>
+            <button type="button" onclick={() => move(-1)}>{t('editor.props.backward')}</button>
+            <button type="button" onclick={duplicateSelected}>{t('editor.props.duplicate')}</button>
+          {/if}
           <button type="button" class="danger-btn" onclick={removeSelected}>{t('editor.props.remove')}</button>
         </div>
       {:else}
@@ -851,6 +892,16 @@
   .box:hover { outline-color: rgb(11 110 79 / 0.8); }
   .box.selected { outline: 2px solid #0b6e4f; }
   .box.unknown { outline-color: #b3261e; }
+  .frame { position: absolute; inset: 0; pointer-events: none; }
+  .frame::after { content: ''; position: absolute; inset: var(--edge); outline: 1px dotted rgb(11 110 79 / 0.35); }
+  .frame.selected { outline: 2px solid #0b6e4f; }
+  .frame span { position: absolute; pointer-events: auto; cursor: pointer; }
+  .frame .top, .frame .bottom { left: 0; right: 0; height: var(--edge); }
+  .frame .left, .frame .right { top: 0; bottom: 0; width: var(--edge); }
+  .frame .top { top: 0; }
+  .frame .bottom { bottom: 0; }
+  .frame .left { left: 0; }
+  .frame .right { right: 0; }
   .canvas.dropping { outline: 2px dashed var(--accent); outline-offset: 4px; }
   .warn { color: #b3261e; font-size: 13px; margin: 0 0 10px; }
 

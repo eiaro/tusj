@@ -141,6 +141,53 @@ def test_adaptive_design_scales_from_62_mm():
     assert abs(design.render(d, SHORT, wide).height - px(29) * wide.width_px / 696) <= 2
 
 
+FRAMES = ["simple", "double", "ornate"]
+
+
+@pytest.mark.parametrize("style", FRAMES)
+@pytest.mark.parametrize("media_id", ["12", "29", "62", "102"])
+def test_frame_is_the_kitchen_label_frame_on_every_tape(style, media_id):
+    media = Media.from_label(media_id)
+    image = design.render(auto({"type": "frame", "style": style}, media="endless"), {}, media)
+    expected = Image.new("RGB", image.size, "white")
+    layout.draw_border(expected, style, layout.Scale(media.width_px))
+    assert image.tobytes() == expected.tobytes()
+
+
+@pytest.mark.parametrize("style", FRAMES)
+def test_frame_follows_the_length_without_changing_it(style):
+    frame, values = {"type": "frame", "style": style}, {**SHORT, "made": "HHH " * 40}
+    for v in (SHORT, values, {**SHORT, "allergens": ""}):
+        plain = design.render(auto(*STACK), v, TAPE_62)
+        framed = design.render(auto(*STACK, frame), v, TAPE_62)
+        assert framed.size == plain.size
+        bottom = framed.height - 1 - layout.Scale(696).px(8)
+        assert framed.convert("L").getpixel((150, bottom)) < 128, "the frame ends at the bottom of the label"
+
+
+def test_frame_on_die_cut_and_landscape_labels():
+    for change in ({"media": "62x29", "length_mm": None}, {"orientation": "landscape", "length_mm": 80}):
+        d = design.validate({"name": "x", "media": "62", "length_mm": 29, "elements": [{"type": "frame", "style": "ornate"}],
+                             **change})
+        media = Media.from_label(d["media"])
+        seen = design.render(d, {}, media, turn=False)
+        expected = Image.new("RGB", seen.size, "white")
+        layout.draw_border(expected, "ornate", layout.Scale(media.width_px))
+        assert seen.tobytes() == expected.tobytes()
+
+
+def test_frame_has_no_position_and_a_known_style(client):
+    d = auto({"type": "frame", "id": "e1", "style": "double", "x": 3, "w": 9999})
+    assert d["elements"] == [{"type": "frame", "id": "e1", "style": "double"}]
+    assert auto({"type": "frame"})["elements"][0]["style"] == "simple"
+    with pytest.raises(design.AppError) as e:
+        auto({"type": "frame", "style": "wavy"})
+    assert e.value.code == "invalid_design"
+    meta = client.get("/designs/meta").json()
+    assert [f["id"] for f in meta["frames"]] == FRAMES
+    assert all(0 < f["padding_mm"] < 6 for f in meta["frames"])
+
+
 def test_too_long_label_is_refused():
     with pytest.raises(design.AppError) as e:
         design.render(auto(text(2, "{title}", size=100)), {"title": "HHH " * 400}, TAPE_62)
