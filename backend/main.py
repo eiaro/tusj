@@ -12,7 +12,7 @@ import yaml
 
 import design as designs
 import printers
-from auth import BearerAuth, token_digest
+from auth import BearerAuth, token_digest, token_scope
 from discovery import default_subnet, scan
 from jobs import JobLog
 from i18n import LANGUAGES, AppError, localized, normalize_language
@@ -36,6 +36,7 @@ MAX_COPIES = 50
 async def lifespan(app: FastAPI):
     config = load_config()
     app.state.token_digest = token_digest(config)
+    app.state.token_scope = token_scope(config)
     jobs.initialize()
     designs.add_examples()
     registry.load()

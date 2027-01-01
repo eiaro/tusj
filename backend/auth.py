@@ -1,9 +1,11 @@
-"""One optional bearer credential, shared by all backend routes."""
+"""One optional bearer credential, for all backend routes or only MCP."""
 from hashlib import sha256
 from hmac import compare_digest
 import re
 
 from starlette.responses import JSONResponse
+
+SCOPES = ("all", "mcp")
 
 
 def token_digest(config: dict) -> bytes | None:
@@ -16,6 +18,18 @@ def token_digest(config: dict) -> bytes | None:
     if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", token):
         raise ValueError("Set a non-empty bearer token in auth.token before enabling authentication")
     return sha256(token.encode("ascii")).digest()
+
+
+def token_scope(config: dict) -> str:
+    """What the token protects: "all" (the default) or "mcp", which leaves REST and the web app open."""
+    scope = config.get("auth", {}).get("scope", "all")
+    if scope not in SCOPES:
+        raise ValueError("auth.scope must be all or mcp")
+    return scope
+
+
+def _is_mcp(path: str) -> bool:
+    return path == "/mcp" or path.startswith("/mcp/")
 
 
 class BearerAuth:
@@ -32,6 +46,10 @@ class BearerAuth:
         if expected is None:
             return await self.app(scope, receive, send)
 
+        if scope["app"].state.token_scope == "mcp" and not _is_mcp(scope["path"]):
+            # Open route. A browser may still send a token it remembers, so drop it unchecked.
+            return await self._forward(scope, receive, send)
+
         headers = [value for key, value in scope["headers"] if key == b"authorization"]
         if not headers and scope["method"] == "GET" and scope["path"] == "/health":
             return await JSONResponse({"status": "ok"})(scope, receive, send)
@@ -42,6 +60,9 @@ class BearerAuth:
                                     headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"})
             return await response(scope, receive, send)
 
+        await self._forward(scope, receive, send)
+
+    async def _forward(self, scope, receive, send):
         # Keep the credential out of application handlers, plugins and MCP request context.
         scope["headers"] = [(k, v) for k, v in scope["headers"] if k != b"authorization"]
         await self.app(scope, receive, send)
