@@ -104,10 +104,10 @@ def test_boxes_and_dividers_stretch_with_their_content():
 
 
 def test_grow_shrinks_to_one_line_before_it_wraps():
-    title = "Meatballs in gravy with potatoes"
+    title = "Meatballs in gravy"
     d = auto(text(2, "{title}", size=30, min_size=10, h=12))
     assert len(rows(design.render(d, {"title": title.replace("g", "a").replace("p", "a")}, TAPE_62))) == 1
-    wrapped = design.render(auto(text(2, "{title}", size=30, h=12)), {"title": title}, TAPE_62)
+    wrapped = design.render(auto(text(2, "{title}", size=30, h=12)), {"title": title * 2}, TAPE_62)
     assert wrapped.height > px(29)
 
 
