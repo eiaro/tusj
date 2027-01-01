@@ -4,9 +4,15 @@ All notable changes to Tusj. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+## [0.5.2] - 2027-01-01
+
 ### Added
 
 - Set `auth.scope: mcp` to require the shared token only for MCP and keep the web app and REST API open. The default still protects everything. See [Token only for MCP](README.md#token-only-for-mcp).
+
+### Upgrading
+
+No configuration changes are needed. Update before setting `auth.scope`: earlier versions ignore it and require the token everywhere.
 
 ## [0.5.1] - 2027-01-01
 
@@ -141,7 +147,8 @@ The first public version: label printing from your phone to a Brother QL printer
 
 See the [roadmap](ROADMAP.md) for what's next.
 
-[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/eiaro/tusj/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/eiaro/tusj/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/eiaro/tusj/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/eiaro/tusj/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/eiaro/tusj/compare/v0.3.0...v0.4.0
