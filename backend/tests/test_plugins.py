@@ -73,7 +73,8 @@ def registry(plugins_dir):
     return r
 
 
-def test_broken_plugins_are_isolated(registry):
+def test_broken_plugins_are_isolated(registry, templates_dir):
+    (templates_dir / "jam.yaml").write_text("name: Jam\nfields: []\n")
     assert registry.get("templates").active
     assert registry.get("good").active
     assert "SyntaxError" in registry.get("syntax_error").error
@@ -83,7 +84,7 @@ def test_broken_plugins_are_isolated(registry):
     assert "not_a_plugin" not in registry.entries
 
     ids = [lt_id for lt_id, _, _ in registry.label_types()]
-    assert "good.box" in ids and "templates.premade_food" in ids
+    assert "good.box" in ids and "templates.jam" in ids
 
 
 def test_disabled_plugins_offer_no_label_types(registry):

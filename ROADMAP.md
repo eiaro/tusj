@@ -11,7 +11,7 @@ Have an idea or need something here sooner? Open an issue.
 
 | | |
 |---|---|
-| **Kitchen labels** | Premade food (made/expiry dates, the 14 allergens) and spice jars (decorative frames), defined as YAML templates. |
+| **Kitchen labels** | Premade food (made/expiry dates, the 14 allergens) and spice jars (decorative frames), made in the label editor and fitting any endless tape. |
 | **Phone-first app** | Template-driven forms, live preview at real size, English and Norwegian, dark mode. |
 | **Any tape width** | Labels are drawn for the loaded tape, 12–102 mm endless; sizes scale from a 62 mm design with a readable minimum font. |
 | **Plugins** | Python plugins add label types without changing the app: fields (incl. search-as-you-type), settings with secrets, own translations. Broken plugins are isolated. See [docs/plugins.md](docs/plugins.md). |
@@ -45,10 +45,10 @@ Have an idea or need something here sooner? Open an issue.
 
 ### [v0.6.0 — Unified label editor](https://github.com/eiaro/tusj/milestone/2)
 
-- [ ] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
+- [x] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
   - [x] Designs that fit any endless tape, with a length that follows the content.
   - [x] Decorative frames in the editor.
-  - [ ] Premade food and spice jars as editor designs.
+  - [x] Premade food and spice jars as editor designs.
 - [ ] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
 
 ---

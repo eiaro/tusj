@@ -109,16 +109,16 @@ def test_update_printer(client, config_file):
     assert (r.status_code, r.json()["detail"]["code"]) == (404, "printer_not_found")
 
 
-def test_delete_printer_and_clean_plugin_defaults(client, config_file):
+def test_delete_printer_and_clean_plugin_defaults(shipped_designs, client, config_file):
     client.post("/printers", json=FILE_PRINTER)
     client.put("/plugins/quick_label", json={"printer": "arkiv-png"})
     client.put("/label-types/quick_label.text/printer", json={"printer": "arkiv-png"})
-    client.put("/label-types/templates.spice_jar/printer", json={"printer": "default"})
+    client.put("/label-types/designs.spice_jar/printer", json={"printer": "default"})
     assert client.delete("/printers/arkiv-png").json() == {"ok": True}
     config = _config(config_file)
     assert [p["id"] for p in config["printers"]] == ["default"]
     assert "printer" not in config["plugins"]["quick_label"]
-    assert config["label_printers"] == {"templates.spice_jar": "default"}
+    assert config["label_printers"] == {"designs.spice_jar": "default"}
     assert client.post("/printers", json=FILE_PRINTER).json()["id"] == "arkiv-png"
     assert client.post("/preview/quick_label.text", json={"title": "A"}).headers["x-label-tape-mm"] == "62"
 
@@ -173,16 +173,16 @@ def test_file_printer_saves_png(client, prints_dir):
     assert len(files) == 1 and files[0].name.endswith("_quick-label-text.png")
 
 
-def test_default_printer_per_plugin_and_override(client, sent_jobs, prints_dir):
+def test_default_printer_per_plugin_and_override(shipped_designs, client, sent_jobs, prints_dir):
     client.post("/printers", json=FILE_PRINTER)
     assert client.put("/plugins/quick_label", json={"printer": "arkiv-png"}).json()["printer"] == "arkiv-png"
 
     types = {lt["id"]: lt for lt in client.get("/label-types").json()}
     assert types["quick_label.text"]["printer"] == "arkiv-png"
-    assert types["templates.spice_jar"]["printer"] == "default"
+    assert types["designs.spice_jar"]["printer"] == "default"
 
     assert client.post("/print/quick_label.text", json={"title": "A"}).json()["printer"] == "arkiv-png"
-    assert client.post("/print/templates.spice_jar", json={"name": "B"}).json()["printer"] == "default"
+    assert client.post("/print/designs.spice_jar", json={"name": "B"}).json()["printer"] == "default"
     assert client.post("/print/quick_label.text?printer=default", json={"title": "C"}).json()["printer"] == "default"
     assert len(sent_jobs) == 2
 

@@ -1,5 +1,6 @@
 import socket
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 
 import prent
@@ -148,6 +149,25 @@ def jobs_db(tmp_path, monkeypatch):
     path = tmp_path / "data" / "print-history.sqlite3"
     monkeypatch.setattr(main, "jobs", main.JobLog(path))
     return path
+
+
+@pytest.fixture(autouse=True)
+def templates_dir(tmp_path, monkeypatch):
+    """YAML templates are read from here instead of the repo's templates/."""
+    from builtin_plugins import templates
+
+    path = tmp_path / "templates"
+    path.mkdir()
+    monkeypatch.setattr(templates.plugin, "templates_dir", path)
+    return path
+
+
+@pytest.fixture
+def shipped_designs(designs_dir, monkeypatch):
+    """Start with the designs that come with Tusj (ask for it before `client`)."""
+    import design
+
+    monkeypatch.setattr(design, "EXAMPLES_DIR", Path(design.__file__).parent / "example_designs")
 
 
 @pytest.fixture(autouse=True)

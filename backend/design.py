@@ -117,26 +117,38 @@ def save(design_id: str, design: dict) -> dict:
     return {"id": design_id, **design}
 
 
-def add_examples() -> None:
+def examples_seen() -> set[str]:
+    """Ids of the shipped designs that have been added here, also those deleted since."""
+    try:
+        return {Path(name).stem for name in (DESIGNS_DIR / EXAMPLES_SEEN).read_text(encoding="utf-8").split()}
+    except OSError:
+        return set()
+
+
+def add_examples(skip: set[str] = frozenset()) -> list[str]:
     """Copy shipped example designs into DESIGNS_DIR the first time each one is seen, so new
-    examples show up after an update but one you deleted or changed is left alone."""
+    examples show up after an update but one you deleted or changed is left alone. Those in
+    `skip` are left for a later start. Returns the ids of the designs added now."""
+    added = []
     examples = sorted(EXAMPLES_DIR.glob("*.json")) if EXAMPLES_DIR.is_dir() else []
     if not examples:
-        return
+        return added
     seen_file = DESIGNS_DIR / EXAMPLES_SEEN
     try:
         seen = set(seen_file.read_text(encoding="utf-8").split()) if seen_file.is_file() else set()
-        new = [e for e in examples if e.name not in seen]
+        new = [e for e in examples if e.name not in seen and e.stem not in skip]
         if not new:
-            return
+            return added
         DESIGNS_DIR.mkdir(parents=True, exist_ok=True)
         for example in new:
             target = DESIGNS_DIR / example.name
             if not target.exists():
                 shutil.copyfile(example, target)
+                added.append(example.stem)
         seen_file.write_text("".join(f"{n}\n" for n in sorted(seen | {e.name for e in new})), encoding="utf-8")
     except OSError:
         logger.exception("Could not add example designs to %s", DESIGNS_DIR)
+    return added
 
 
 def delete(design_id: str) -> None:

@@ -1,0 +1,21 @@
+{
+  "name": {"en": "Spice Jar", "nb": "Krydderglass"},
+  "icon": "🫙",
+  "media": "endless",
+  "length_mm": 22.5,
+  "orientation": "portrait",
+  "auto_length": true,
+  "source": null,
+  "fields": [
+    {"id": "name", "type": "text", "label": {"en": "Name", "nb": "Navn"}, "required": true},
+    {"id": "expires", "type": "date-presets", "label": {"en": "Expires", "nb": "Holdbar til"}, "required": false,
+     "presets": ["+3m", "+6m", "+1y"]}
+  ],
+  "elements": [
+    {"id": "frame", "type": "frame", "style": "ornate"},
+    {"id": "name", "type": "text", "x": 4.4, "y": 4.2, "w": 50.1, "h": 9.5, "text": "{name}", "size": 23, "min_size": 11.5,
+     "bold": true, "align": "center", "valign": "middle", "fit": "grow"},
+    {"id": "expires", "type": "text", "x": 4.4, "y": 14.1, "w": 50.1, "h": 4, "size": 9.6, "min_size": 9.6, "bold": false,
+     "text": {"en": "Expires: {expires}", "nb": "Holdbar til: {expires}"}, "align": "center", "valign": "top", "fit": "grow"}
+  ]
+}

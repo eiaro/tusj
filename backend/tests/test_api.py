@@ -1,8 +1,14 @@
+import pytest
 import yaml
 
-PREMADE = "templates.premade_food"
-JAR = "templates.spice_jar"
+PREMADE = "designs.premade_food"
+JAR = "designs.spice_jar"
 PREMADE_VALUES = {"title": "Blåbærsuppe", "expires": "2026-11-03", "allergens": ["milk", "celery"]}
+
+
+@pytest.fixture(autouse=True)
+def kitchen(shipped_designs):
+    """These tests print the kitchen labels."""
 
 
 def _types(client):
@@ -18,7 +24,7 @@ def test_label_types(client):
         assert len(ids) == len(set(ids)), "field ids must be unique"
 
     premade = types[PREMADE]
-    assert premade["plugin"] == "templates"
+    assert premade["plugin"] == "designs"
     assert premade["name"] == {"en": "Premade Food", "nb": "Ferdigmat"}
     assert premade["icon"] == "🍲"
     allergens = next(f for f in premade["fields"] if f["id"] == "allergens")
@@ -57,7 +63,7 @@ def test_errors_are_coded(client):
     r = client.post(f"/preview/{PREMADE}", json={"title": "x", "expires": "soon"})
     assert (r.status_code, r.json()["detail"]["code"]) == (400, "invalid_date")
 
-    r = client.post("/preview/templates.nope", json={})
+    r = client.post("/preview/designs.nope", json={})
     assert (r.status_code, r.json()["detail"]["code"]) == (404, "label_type_not_found")
 
 

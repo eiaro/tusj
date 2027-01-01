@@ -62,12 +62,12 @@ def test_transport(enabled):
         assert tool["annotations"]["readOnlyHint"] == (name != "print_label")
 
 
-def test_discovery_and_lookup(enabled, monkeypatch):
+def test_discovery_and_lookup(shipped_designs, enabled, monkeypatch):
     assert enabled.put("/designs/jar", json=simple()).is_success
     result = call(enabled, "list_label_types")
     assert TOKEN not in str(result)
     labels = {l["id"]: l for l in result["structuredContent"]["label_types"]}
-    assert {"designs.jar", "templates.spice_jar", "quick_label.text", "inventree.part"} <= labels.keys()
+    assert {"designs.jar", "designs.spice_jar", "quick_label.text", "inventree.part"} <= labels.keys()
     assert labels["quick_label.text"]["printer"] == "wide"
     assert labels["quick_label.text"]["fields"][0]["required"]
     assert labels["quick_label.text"]["description"]

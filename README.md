@@ -12,7 +12,7 @@ Print labels for freezer bags, leftovers, spice jars and parts bins from your ph
 ## What it does
 
 - **Made for the phone.** Pick what you're labelling, fill in a few fields, see the label at real size, print.
-- **Kitchen labels out of the box.** Premade food with made/expiry dates and the 14 allergens, spice jars with a decorative frame.
+- **Kitchen labels out of the box.** Premade food with made/expiry dates and the 14 allergens, spice jars with a decorative frame. Both can be changed in the label editor.
 - **Design your own in the browser.** A label editor on the computer: drag text, QR codes, icons and lines onto the label, see exactly what will print, publish — and it shows up on the phone like any other label.
 - **Data from anywhere.** Plugins look up the data a label needs. Included: **InvenTree** parts, locations and stock items (with a QR code the InvenTree app can scan), and a **quick label** with free text and a QR code.
 - **Any QL printer, any tape.** Network, USB or Linux device; 12–102 mm endless tape. Several printers, a default per plugin, copies, and a "print again" list.
@@ -81,7 +81,7 @@ events_logger = "file"
 | | |
 |---|---|
 | <img src="docs/images/label-premade.png" alt="Premade food label" width="320"> | **Premade food** — title, made date, expiry from presets (+3 days … +1 month) or a custom date, and allergens. |
-| <img src="docs/images/label-spice.png" alt="Spice jar label with an ornate frame" width="320"> | **Spice jar** — big centred name in a decorative frame, optional expiry. Frames: `simple`, `double`, `ornate`. |
+| <img src="docs/images/label-spice.png" alt="Spice jar label with an ornate frame" width="320"> | **Spice jar** — big centred name in a decorative frame, optional expiry. Choose a simple, double or ornate frame in the label editor. |
 | <img src="docs/images/label-part.png" alt="InvenTree part label with QR code" width="320"> | **InvenTree part / location** — search as you type; the QR code uses your InvenTree's own barcode format, so scanning it in the InvenTree app opens the part. |
 | | **InvenTree stock item** — once the InvenTree plugin is configured, open the stock item tile and search by part, serial number or batch. Select a result to preview or print its part name, IPN, stock item ID, quantity and a QR code for that stock item. |
 | <img src="docs/images/label-quick.png" alt="Quick label with QR code" width="320"> | **Quick label** — free text, small text and an optional symbol: a QR code (`QR https://…`, a link, a Wi-Fi password, anything), an emoji (`🔥`, `:tada:`, `:)`) or a [Material Design Icon](https://pictogrammers.com/library/mdi/) (`mdi:home`). |
@@ -105,13 +105,13 @@ Labels are drawn for the tape that is loaded, from 12 mm up to 102 mm — here t
 - **Fit any tape.** Choose *Any endless tape* as the label size, and one design works on 12–102 mm: it is drawn at 62 mm and scaled when printing. The length follows the content – long text wraps and moves what is below it down, and empty fields leave no gap. *How it prints* shows the result on each tape. QR codes are scaled too, so check that they are large enough on narrow tape.
 - **Publish**, and the label appears on the start page. Designs are saved as JSON in `designs/`.
 
-The bundled **InvenTree stock item** design is published automatically on fresh installations and upgrades. It uses 62 mm endless tape. Open it in the editor to adjust the layout for other media and publish your changes. Updates keep your edits and leave deleted designs absent.
+The labels that come with Tusj – **Premade food**, **Spice jar**, **Freezer bag** and the InvenTree designs – are added to `designs/` the first time a version with them starts. Open one in the editor to change it. Updates keep your edits and don't bring back designs you deleted. Premade food and Spice jar fit any endless tape; the others are made for 62 mm.
 
 A published design is also a label type in the API, so other systems can print it and Tusj looks up the data: `POST http://<host>:8000/print/designs.<design>` with `{"part": 12}` prints part 12 from InvenTree on your design.
 
 For labels the editor can't draw:
 
-- **A YAML file** in `templates/` is enough for simple labels — see `templates/premade_food.yaml`.
+- **A YAML file** in `templates/` still works for simple labels — see [templates/README.md](templates/README.md). The label editor can do more, so use that for new ones.
 - **A Python plugin** in `plugins/<name>/plugin.py` can fetch data from anywhere and draw anything, with search-as-you-type fields, settings (including secrets) and its own translations. See **[docs/plugins.md](docs/plugins.md)**; the bundled `backend/bundled_plugins/quick_label` is a small example and `backend/bundled_plugins/inventree` a complete one.
 
 Plugins are switched on and off, and configured, under **Settings → Plugins**.
@@ -216,7 +216,7 @@ Tusj ships in English and Norwegian Bokmål; the language follows the browser an
 
 1. Copy `frontend/src/locales/en.js` to `sv.js`, translate it, and register it in `frontend/src/i18n.svelte.js`.
 2. Add `"sv"` to `LANGUAGES` in `backend/i18n.py` (and a date format in `format_date` if it differs from English).
-3. Add `sv:` entries to the names and labels in `templates/*.yaml` and `backend/allergens.yaml`. Anything left out falls back to English.
+3. Add `sv:` entries to the names, labels and texts in `backend/example_designs/*.json` and `backend/allergens.yaml`. Anything left out falls back to English.
 
 ## Development
 
