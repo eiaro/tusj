@@ -47,7 +47,7 @@ Have an idea or need something here sooner? Open an issue.
 
 - [ ] [#2](https://github.com/eiaro/tusj/issues/2) Migrate built-in YAML label templates to editor designs.
   - [x] Designs that fit any endless tape, with a length that follows the content.
-  - [ ] Decorative frames in the editor.
+  - [x] Decorative frames in the editor.
   - [ ] Premade food and spice jars as editor designs.
 - [ ] [#6](https://github.com/eiaro/tusj/issues/6) Add Code 128 and EAN barcode elements.
 

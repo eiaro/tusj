@@ -24,6 +24,9 @@ With auto_length, text can use "fit": "grow": it shrinks to "min_size" points to
 then wraps and pushes what is below it down. Elements that are left out close the gap they leave,
 and boxes stretch with what they surround.
 
+A "frame" element ({"type": "frame", "style": "simple" | "double" | "ornate"}) has no position: it
+always runs along the edges of the label, whatever its size.
+
 Text in elements may use placeholders: {title} for a field, {part.name} for a data source
 variable, {today}. An element is left out when a placeholder it uses is empty (an optional field
 left blank), so "Allergens: {allergens}" disappears without allergens. Fixed text can be one
@@ -55,7 +58,8 @@ FIELD_ID_RE = re.compile(r"^[a-z_][a-z0-9_]{0,31}$")
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z_][\w.]*)\}")
 
 FIELD_TYPES = ("text", "number", "date", "date-presets", "select", "allergens")
-ELEMENT_TYPES = ("text", "qr", "symbol", "rect")
+ELEMENT_TYPES = ("text", "qr", "symbol", "rect", "frame")
+FRAME_STYLES = ("simple", "double", "ornate")
 ORIENTATIONS = ("portrait", "landscape")
 ALIGN = ("left", "center", "right")
 VALIGN = ("top", "middle", "bottom")
@@ -196,6 +200,9 @@ def _validate_field(spec: dict) -> dict:
 def _validate_element(el: dict, frame: tuple[float, float], auto_length: bool = False) -> dict:
     if not isinstance(el, dict) or el.get("type") not in ELEMENT_TYPES:
         raise _invalid(f"Unknown element type '{el.get('type') if isinstance(el, dict) else el}'")
+    if el["type"] == "frame":  # follows the edges of the label, so it has no position
+        return {**{k: v for k, v in el.items() if k not in ("x", "y", "w", "h")},
+                "style": _choice(el, "style", FRAME_STYLES, "simple")}
     fw, fh = frame
     out = dict(el)
     out["x"] = _number(el, "x", -fw, fw)
@@ -288,6 +295,13 @@ def frame_mm(design: dict, media: Media) -> tuple[float, float]:
     across = media.width_px / DOTS_PER_MM
     along = design["length_mm"] if media.endless else media.height_px / DOTS_PER_MM
     return (along, across) if design.get("orientation") == "landscape" else (across, along)
+
+
+def frame_info() -> list[dict]:
+    """The frame styles, with the room each takes along the edges of a 62 mm label."""
+    reference = layout.Scale(layout.REFERENCE_WIDTH)
+    return [{"id": style, "padding_mm": round(layout.border_padding(style, reference) / DOTS_PER_MM, 2)}
+            for style in FRAME_STYLES]
 
 
 def media_info(media: Media) -> dict:
@@ -475,6 +489,10 @@ def render(design: dict, values: dict[str, str], media: Media, lang: str = "en",
     for el in elements:
         kind = el["type"]
         content = None
+        if kind == "frame":
+            contents.append(None)
+            boxes.append(None)
+            continue
         if kind != "rect":
             content = fill(localized(el.get({"text": "text", "qr": "data", "symbol": "value"}[kind], ""), lang), values)
             content = (content.strip("\n") if kind == "text" else content.strip()) if content and content.strip() else None
@@ -488,17 +506,20 @@ def render(design: dict, values: dict[str, str], media: Media, lang: str = "en",
                 h = max(h, content[3] - content[2] * (len(content[1]) - 1))  # at least one whole line
         contents.append(content)
         boxes.append((x, y, w, h))
-    shown = [el["type"] == "rect" or content is not None for el, content in zip(elements, contents)]
+    shown = [el["type"] in ("rect", "frame") or content is not None for el, content in zip(elements, contents)]
 
     across = media.width_px
     along = _px(design["length_mm"], scale) if media.endless else media.height_px
     if design.get("auto_length") and not as_drawn:
-        placed, along = _flow(elements, [box[3] if s else None for box, s in zip(boxes, shown)],
+        flowing = [i for i, el in enumerate(elements) if el["type"] != "frame"]
+        placed, along = _flow([elements[i] for i in flowing], [boxes[i][3] if shown[i] else None for i in flowing],
                               design["length_mm"], scale)
         if along > _px(MAX_LENGTH_MM):
             raise AppError(400, "label_too_long", f"The label would be longer than {MAX_LENGTH_MM} mm",
                            max_mm=MAX_LENGTH_MM)
-        boxes = [(x, p[0], w, p[1]) if p else (x, y, w, h) for (x, y, w, h), p in zip(boxes, placed)]
+        for i, p in zip(flowing, placed):
+            if p:
+                boxes[i] = (boxes[i][0], p[0], boxes[i][2], p[1])
 
     landscape = design.get("orientation") == "landscape"
     img = Image.new("RGB", (along, across) if landscape else (across, along), "white")
@@ -506,7 +527,9 @@ def render(design: dict, values: dict[str, str], media: Media, lang: str = "en",
         kind = el["type"]
         if not show:
             continue
-        if kind == "rect":
+        if kind == "frame":
+            layout.draw_border(img, el["style"], layout.Scale(across))
+        elif kind == "rect":
             _draw_rect(img, el, box, scale)
         elif kind == "text":
             _draw_text(img, el, content, box)
